@@ -1,14 +1,14 @@
 from fractions import Fraction
 
 from tensoratlas.core import (
-    Manifold,
     IndexType,
+    Manifold,
+    Permutation,
+    PermutationGroup,
+    SignedPermutation,
+    TensorFactor,
     TensorHead,
     TensorTerm,
-    TensorFactor,
-    Permutation,
-    SignedPermutation,
-    PermutationGroup,
     build_dummy_renaming_group,
     build_slot_symmetry_group,
     canonical_double_coset_reference,

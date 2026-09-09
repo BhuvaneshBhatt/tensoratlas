@@ -12,6 +12,7 @@ def geometric_algebra_workflow() -> dict[str, object]:
     e2 = algebra.vector(1)
     bivector = e1.exterior(e2)
     import sympy as sp
+
     alpha = sp.Symbol("alpha")
     rotor_value = rotor(alpha, bivector)
     vector = e1 + 2 * e2

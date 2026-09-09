@@ -5,6 +5,7 @@ permutation-group backend.  It builds slot-symmetry and dummy-renaming groups,
 encodes indexed factors as slot-label configurations, invokes a backend, and
 reconstructs semantic tensor terms from canonical images.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -114,7 +115,6 @@ class TensorCanonicalizationOracleResult:
         )
 
 
-
 @dataclass(frozen=True, slots=True)
 class DummyPairBlock:
     """Dummy-pair positions for one index family."""
@@ -134,7 +134,6 @@ class CommonCaseAnalysis:
     dummy_blocks: tuple[DummyPairBlock, ...]
     repeated_factor_blocks: tuple[tuple[int, ...], ...]
     base: tuple[int, ...]
-
 
 
 def encode_tensor_monomial(
@@ -339,7 +338,6 @@ def compare_encoded_canonicalization_to_oracle(term: TensorTerm) -> TensorCanoni
     return TensorCanonicalizationOracleResult(encoded, backend_result, oracle_result)
 
 
-
 def validate_tensor_monomial_indices(term: TensorTerm) -> None:
     """Reject malformed Einstein-index use before permutation encoding.
 
@@ -352,7 +350,9 @@ def validate_tensor_monomial_indices(term: TensorTerm) -> None:
     occurrences: dict[tuple[tuple, str], list[tuple[int, int, AbstractIndex, TensorFactor]]] = {}
     for factor_pos, factor in enumerate(term.factors):
         for slot_pos, idx in enumerate(factor.indices):
-            occurrences.setdefault((_index_type_key(idx.index_type), idx.name), []).append((factor_pos, slot_pos, idx, factor))
+            occurrences.setdefault((_index_type_key(idx.index_type), idx.name), []).append(
+                (factor_pos, slot_pos, idx, factor)
+            )
     for (_family_key, name), items in occurrences.items():
         if len(items) > 2:
             raise TensorKernelError(f"Index {name!r} occurs more than twice in one monomial.")
@@ -419,7 +419,11 @@ def decompose_dummy_pair_blocks(term: TensorTerm) -> tuple[DummyPairBlock, ...]:
         down = [pos for pos, idx in items if idx.is_down]
         if len(up) == 1 and len(down) == 1:
             blocks.append(DummyPairBlock(index_type, name, up[0], down[0]))
-    return tuple(sorted(blocks, key=lambda block: (_index_type_key(block.index_type), min(block.up_position, block.down_position))))
+    return tuple(
+        sorted(
+            blocks, key=lambda block: (_index_type_key(block.index_type), min(block.up_position, block.down_position))
+        )
+    )
 
 
 def repeated_factor_blocks(term: TensorTerm) -> tuple[tuple[int, ...], ...]:
@@ -554,7 +558,7 @@ def _symmetric_antisymmetric_contraction_zero(term: TensorTerm) -> str | None:
     for left_pos, left in enumerate(factors):
         if left.head.rank != 2:
             continue
-        for right in factors[left_pos + 1:]:
+        for right in factors[left_pos + 1 :]:
             if right.head.rank != 2:
                 continue
             kinds = {left.head.symmetry.kind, right.head.symmetry.kind}
@@ -580,6 +584,7 @@ def _factor_offsets(term: TensorTerm) -> tuple[int, ...]:
         offsets.append(cursor)
         cursor += factor.head.rank
     return tuple(offsets)
+
 
 def _factor_slot_generators(degree: int, offset: int, factor: TensorFactor) -> list[SignedPermutation]:
     rank = factor.head.rank
@@ -717,7 +722,15 @@ def _labels_for_term(term: TensorTerm) -> tuple[SlotLabel, ...]:
         key = (idx.name, idx.index_type)
         label_kind = _DUMMY_LABEL if key in dummy_names else _FREE_LABEL
         name = dummy_name_map.get(key, idx.name)
-        labels.append((_type_name(idx.index_type), _stable_index_type_id(idx.index_type), label_kind, name, _variance_code(idx.variance)))
+        labels.append(
+            (
+                _type_name(idx.index_type),
+                _stable_index_type_id(idx.index_type),
+                label_kind,
+                name,
+                _variance_code(idx.variance),
+            )
+        )
     return tuple(labels)
 
 
@@ -789,7 +802,9 @@ def canonicalize_tensor(
     output = canonicalize_tensor_expression(input_expr, backend=use_backend, dummy_policies=dummy_policies)
     warnings: list[str] = []
     if backend is None and backend_name == "PythonPermutationBackend":
-        warnings.append("Using guarded pure-Python reference canonicalization backend; install/select a native backend for large expressions.")
+        warnings.append(
+            "Using guarded pure-Python reference canonicalization backend; install/select a native backend for large expressions."
+        )
     if not explain:
         return output
     return TensorCanonicalizationResult(output, backend_name, tuple(warnings), ("strict index validation",))

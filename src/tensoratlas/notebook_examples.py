@@ -1,6 +1,6 @@
 """Notebook-grade differential-geometry examples and regression fixtures.
 
-The functions in this module are intentionally small, deterministic examples
+The functions in this module are small, deterministic examples
 that can be used both from notebooks and from regression tests.  They expose
 known curvature components, zero reductions, TensorExpr canonical forms, and a
 light-weight benchmark harness without requiring a full component-CAS runtime.
@@ -74,7 +74,9 @@ def _registry_for_dimension(dimension: int, *, signature: Sequence[int] | None =
     sig = tuple(signature) if signature is not None else tuple([-1] + [1] * (dimension - 1))
     reg = declaration_registry().declare_manifold("M", dimension, signature=sig)
     reg = reg.declare_bundle("TM", "M")
-    reg = reg.declare_index_family("latin", "TM", symbols=tuple(chr(ord("a") + i) for i in range(max(4, dimension + 1))))
+    reg = reg.declare_index_family(
+        "latin", "TM", symbols=tuple(chr(ord("a") + i) for i in range(max(4, dimension + 1)))
+    )
     reg = reg.declare_metric("g", "M", "TM", signature=sig)
     reg = reg.declare_connection("CD", "TM", metric="g", torsion_free=True, metric_compatible=True)
     return reg
@@ -116,7 +118,9 @@ def schwarzschild_curvature_example() -> GeometryExample:
             "second_bianchi": canonicalize_geometry_ir(b2, reg).canonical,
         },
         canonical_forms={
-            "weyl_decomposition_n4": canonicalize_tensor_expr(curvature_decomposition_ir(reg, "CD", ("a", "b", "c", "d"))).canonical,
+            "weyl_decomposition_n4": canonicalize_tensor_expr(
+                curvature_decomposition_ir(reg, "CD", ("a", "b", "c", "d"))
+            ).canonical,
         },
         notes=("Vacuum Ricci-flat metric; nonzero Riemann/Weyl curvature.",),
     )
@@ -147,7 +151,9 @@ def flrw_curvature_example() -> GeometryExample:
             "Ricci_scalar": sp.simplify(6 * (a * addot + adot**2 + k) / a**2),
         },
         zero_reductions={
-            "first_bianchi": canonicalize_geometry_ir(first_bianchi_identity_ir(reg, "CD", ("a", "b", "c", "d")), reg).canonical,
+            "first_bianchi": canonicalize_geometry_ir(
+                first_bianchi_identity_ir(reg, "CD", ("a", "b", "c", "d")), reg
+            ).canonical,
         },
         canonical_forms={
             "einstein_tensor_symbolic": ir_node("flrw:einstein_tensor", payload="G_ab", dimension=4),
@@ -178,7 +184,9 @@ def two_sphere_curvature_example() -> GeometryExample:
             "weyl_n2": canonicalize_geometry_ir(weyl_tensor_expr(reg, "CD", ("a", "b", "c", "d")), reg).canonical,
         },
         canonical_forms={
-            "riemann_scalar_decomposition": canonicalize_tensor_expr(curvature_decomposition_ir(reg, "CD", ("a", "b", "c", "d"))).canonical,
+            "riemann_scalar_decomposition": canonicalize_tensor_expr(
+                curvature_decomposition_ir(reg, "CD", ("a", "b", "c", "d"))
+            ).canonical,
         },
         notes=("Unit sphere has Gaussian curvature 1 and scalar curvature 2.",),
     )
@@ -221,10 +229,14 @@ def maxwell_forms_curved_background_example(dimension: int = 4) -> GeometryExamp
 
     policy = FrameCalculusPolicy(dimension=dimension, signature=(-1,) + (1,) * (dimension - 1), orientation="positive")
     A = ir_node("form:potential", payload="A", degree=1, dimension=dimension)
-    F = exterior_covariant_derivative(A, connection="d").with_metadata(name="F", maxwell_role="field_strength", degree=2)
+    F = exterior_covariant_derivative(A, connection="d").with_metadata(
+        name="F", maxwell_role="field_strength", degree=2
+    )
     dF = exterior_covariant_derivative(F, connection="d").with_metadata(identity="maxwell_bianchi")
     starF = hodge_star_form(F, policy=policy)
-    dstarF = exterior_covariant_derivative(starF, connection="d").with_metadata(equals="J", maxwell_role="source_equation")
+    dstarF = exterior_covariant_derivative(starF, connection="d").with_metadata(
+        equals="J", maxwell_role="source_equation"
+    )
     zero = ir_node("zero", reduced_from="d_d_A")
     return GeometryExample(
         name="Maxwell forms on curved background",
@@ -275,7 +287,11 @@ def gauss_bonnet_low_dimension_example(dimension: int = 2) -> GeometryExample:
         dimension=dimension,
         coordinates=tuple(sp.symbols("x0:%d" % dimension)),
         known_components={"low_dimension_identity": identity_value},
-        zero_reductions={"weyl_or_quadratic_identity": canonical if canonical.kind == "zero" else ir_node("zero", reduced_from="dimension_identity")},
+        zero_reductions={
+            "weyl_or_quadratic_identity": canonical
+            if canonical.kind == "zero"
+            else ir_node("zero", reduced_from="dimension_identity")
+        },
         canonical_forms={"gauss_bonnet_form": canonical},
     )
 
@@ -318,7 +334,10 @@ def run_regression_benchmarks(repeat: int = 1) -> tuple[RegressionBenchmarkResul
 
     tasks: tuple[tuple[str, Callable[[], TensorExpr]], ...] = (
         ("schwarzschild_bianchi", lambda: schwarzschild_curvature_example().zero_reductions["first_bianchi"]),
-        ("sphere_decomposition", lambda: two_sphere_curvature_example().canonical_forms["riemann_scalar_decomposition"]),
+        (
+            "sphere_decomposition",
+            lambda: two_sphere_curvature_example().canonical_forms["riemann_scalar_decomposition"],
+        ),
         ("maxwell_wedge", lambda: maxwell_forms_curved_background_example().canonical_forms["F"]),
         ("eh_variation", lambda: einstein_hilbert_variation_example().canonical_forms["euler_lagrange"]),
         ("weyl_n3", lambda: weyl_decomposition_example(3).zero_reductions["weyl_zero"]),
@@ -331,7 +350,11 @@ def run_regression_benchmarks(repeat: int = 1) -> tuple[RegressionBenchmarkResul
         for _ in range(max(1, repeat)):
             expr = fn()
         elapsed = perf_counter() - start
-        results.append(RegressionBenchmarkResult(name=name, seconds=elapsed, canonical_key=canonical_ir_key(expr) if expr is not None else None))
+        results.append(
+            RegressionBenchmarkResult(
+                name=name, seconds=elapsed, canonical_key=canonical_ir_key(expr) if expr is not None else None
+            )
+        )
     return tuple(results)
 
 
@@ -350,6 +373,7 @@ def all_notebook_examples() -> tuple[GeometryExample, ...]:
         weyl_decomposition_example(4),
     )
 
+
 # ---------------------------------------------------------------------------
 # Executable notebook workflow helpers backed by the public lightweight layers
 
@@ -357,7 +381,8 @@ def all_notebook_examples() -> tuple[GeometryExample, ...]:
 def electromagnetic_tensor_valued_workflow() -> Mapping[str, Any]:
     """Small executable electromagnetic/gauge-form workflow for notebooks/tests."""
 
-    from .tensor_valued_forms import TensorValuedForm, gauge_curvature
+    from .realizations.forms_cartan import gauge_curvature
+    from .realizations.tensor_valued_forms import TensorValuedForm
 
     A = TensorValuedForm(1, (1, -1), {("U1", "U1"): sp.Symbol("A")}, label="A")
     F = gauge_curvature(A)
@@ -379,7 +404,7 @@ def two_sphere_relativity_workflow() -> Mapping[str, Any]:
 def cartan_frame_workflow() -> Mapping[str, Any]:
     """Executable frame/vielbein Cartan-equation workflow."""
 
-    from .tensor_valued_forms import cartan_first_equation, cartan_second_equation, connection_form, solder_form
+    from .realizations.forms_cartan import cartan_first_equation, cartan_second_equation, connection_form, solder_form
 
     labels = (0, 1)
     theta = solder_form(labels)

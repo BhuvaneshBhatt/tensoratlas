@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -6,11 +5,16 @@ from typing import Any, Mapping, Sequence
 
 import sympy as sp
 
-from .semantic_core import compile_semantic_node, normalize_semantic_node, materialize_semantic_node, semantic_node_fingerprint
 from .priority_rewrite_engine import (
     PriorityRewriteRule,
-    rewrite_term_key,
     normalize_linear_combination,
+    rewrite_term_key,
+)
+from .semantic_core import (
+    compile_semantic_node,
+    materialize_semantic_node,
+    normalize_semantic_node,
+    semantic_node_fingerprint,
 )
 
 
@@ -178,12 +182,28 @@ def _delta_symmetry_key(term: Any) -> tuple[str, tuple[str, ...]] | None:
     return (_tensor_name(term), tuple(sorted(_index_names(term))))
 
 
-def _apply_bianchi(terms): return _orbit_reduce(terms, _bianchi_orbit, 3)
-def _apply_pair_exchange(terms): return _orbit_reduce(terms, _pair_exchange_orbit, 2)
-def _apply_ricci_symmetry(terms): return _orbit_reduce(terms, _ricci_symmetry_orbit, 2)
-def _apply_metric_family(terms): return _orbit_reduce(terms, _metric_orbit, 2)
-def _apply_weyl_trace(terms): return _orbit_reduce(terms, _weyl_trace_key, 1)
-def _apply_delta_symmetry(terms): return _orbit_reduce(terms, _delta_symmetry_key, 2)
+def _apply_bianchi(terms):
+    return _orbit_reduce(terms, _bianchi_orbit, 3)
+
+
+def _apply_pair_exchange(terms):
+    return _orbit_reduce(terms, _pair_exchange_orbit, 2)
+
+
+def _apply_ricci_symmetry(terms):
+    return _orbit_reduce(terms, _ricci_symmetry_orbit, 2)
+
+
+def _apply_metric_family(terms):
+    return _orbit_reduce(terms, _metric_orbit, 2)
+
+
+def _apply_weyl_trace(terms):
+    return _orbit_reduce(terms, _weyl_trace_key, 1)
+
+
+def _apply_delta_symmetry(terms):
+    return _orbit_reduce(terms, _delta_symmetry_key, 2)
 
 
 DEFAULT_CONFLICT_POLICY = RewriteConflictPolicy(
@@ -192,12 +212,54 @@ DEFAULT_CONFLICT_POLICY = RewriteConflictPolicy(
 )
 
 DEFAULT_EXTENDED_PRIORITY_RULES: tuple[PriorityRewriteRule, ...] = (
-    PriorityRewriteRule("rewrite_bianchi_three_term", "riemann", 100, ("riemann", "broad_orbit", 1), _apply_bianchi, {"threshold": 3, "conflicts_with": ("rewrite_riemann_pair_exchange",)}),
-    PriorityRewriteRule("rewrite_riemann_pair_exchange", "riemann", 90, ("riemann", "pair_exchange", 2), _apply_pair_exchange, {"threshold": 2, "conflicts_with": ("rewrite_bianchi_three_term",)}),
-    PriorityRewriteRule("rewrite_weyl_trace", "weyl", 85, ("weyl", "trace", 2), _apply_weyl_trace, {"threshold": 1, "conflicts_with": ()}),
-    PriorityRewriteRule("rewrite_ricci_symmetry", "ricci", 80, ("ricci", "slot_symmetry", 3), _apply_ricci_symmetry, {"threshold": 2, "conflicts_with": ()}),
-    PriorityRewriteRule("rewrite_metric_family", "metric", 70, ("metric", "slot_symmetry", 4), _apply_metric_family, {"threshold": 2, "conflicts_with": ()}),
-    PriorityRewriteRule("rewrite_delta_symmetry", "delta", 60, ("delta", "slot_symmetry", 5), _apply_delta_symmetry, {"threshold": 2, "conflicts_with": ()}),
+    PriorityRewriteRule(
+        "rewrite_bianchi_three_term",
+        "riemann",
+        100,
+        ("riemann", "broad_orbit", 1),
+        _apply_bianchi,
+        {"threshold": 3, "conflicts_with": ("rewrite_riemann_pair_exchange",)},
+    ),
+    PriorityRewriteRule(
+        "rewrite_riemann_pair_exchange",
+        "riemann",
+        90,
+        ("riemann", "pair_exchange", 2),
+        _apply_pair_exchange,
+        {"threshold": 2, "conflicts_with": ("rewrite_bianchi_three_term",)},
+    ),
+    PriorityRewriteRule(
+        "rewrite_weyl_trace",
+        "weyl",
+        85,
+        ("weyl", "trace", 2),
+        _apply_weyl_trace,
+        {"threshold": 1, "conflicts_with": ()},
+    ),
+    PriorityRewriteRule(
+        "rewrite_ricci_symmetry",
+        "ricci",
+        80,
+        ("ricci", "slot_symmetry", 3),
+        _apply_ricci_symmetry,
+        {"threshold": 2, "conflicts_with": ()},
+    ),
+    PriorityRewriteRule(
+        "rewrite_metric_family",
+        "metric",
+        70,
+        ("metric", "slot_symmetry", 4),
+        _apply_metric_family,
+        {"threshold": 2, "conflicts_with": ()},
+    ),
+    PriorityRewriteRule(
+        "rewrite_delta_symmetry",
+        "delta",
+        60,
+        ("delta", "slot_symmetry", 5),
+        _apply_delta_symmetry,
+        {"threshold": 2, "conflicts_with": ()},
+    ),
 )
 
 
@@ -215,7 +277,11 @@ def conflict_aware_priority_reduce(
 ) -> ConflictAwareRewriteReport:
     weighted = _weighted_terms(expr_or_terms)
     pre_bianchi_orbits = [_bianchi_orbit(t) for _, t in weighted]
-    bianchi_present = bool(pre_bianchi_orbits) and pre_bianchi_orbits[0] is not None and pre_bianchi_orbits.count(pre_bianchi_orbits[0]) == len(pre_bianchi_orbits)
+    bianchi_present = (
+        bool(pre_bianchi_orbits)
+        and pre_bianchi_orbits[0] is not None
+        and pre_bianchi_orbits.count(pre_bianchi_orbits[0]) == len(pre_bianchi_orbits)
+    )
 
     current = normalize_linear_combination(weighted)
     rules_ord = ordered_conflict_rules(rules)
@@ -259,7 +325,9 @@ def conflict_aware_priority_reduce(
     )
 
 
-def conflict_aware_priority_equivalent(left: Any, right: Any, *, rules: Sequence[PriorityRewriteRule] | None = None) -> bool:
+def conflict_aware_priority_equivalent(
+    left: Any, right: Any, *, rules: Sequence[PriorityRewriteRule] | None = None
+) -> bool:
     l = conflict_aware_priority_reduce(left, rules=rules)
     r = conflict_aware_priority_reduce(right, rules=rules)
     if len(l.reduced_terms) != len(r.reduced_terms):

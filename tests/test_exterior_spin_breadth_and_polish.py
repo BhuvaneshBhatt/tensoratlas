@@ -3,23 +3,23 @@ from __future__ import annotations
 import sympy as sp
 
 from tensoratlas import (
-    coordinate_chart,
-    manifold,
     chart_definition,
-    tangent_bundle,
+    clifford_algebra,
+    clifford_reduce,
+    coordinate_chart,
     cotangent_bundle,
-    riemannian_metric_from_chart,
+    export_geometry_archive,
+    gamma_anticommutator,
+    gamma_generators,
+    geometry_from_data,
+    geometry_to_data,
+    import_geometry_archive,
     levi_civita_connection,
+    manifold,
+    riemannian_metric_from_chart,
     spin_structure,
     spinor_bundle,
-    clifford_algebra,
-    gamma_generators,
-    gamma_anticommutator,
-    clifford_reduce,
-    geometry_to_data,
-    geometry_from_data,
-    export_geometry_archive,
-    import_geometry_archive,
+    tangent_bundle,
 )
 
 

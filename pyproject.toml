@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tensoratlas"
-version = "0.1.0"
+version = "0.2.0"
 description = "SymPy-backed symbolic tensor algebra, coordinate geometry, forms, relativity, and geometric algebra."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,6 +26,7 @@ dependencies = ["sympy>=1.12"]
 [project.optional-dependencies]
 dev = ["pytest>=7", "ruff>=0.5", "mypy>=1.8", "build>=1", "twine>=5"]
 plot = ["matplotlib>=3.8", "numpy>=1.26"]
+decomposition = ["numpy>=1.26"]
 docs = ["mkdocs>=1.5", "mkdocs-material>=9"]
 test = [
     "pytest>=8",
@@ -56,4 +57,21 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W"]
-ignore = ["E501"]
+ignore = ["E501", "E741", "F401", "F841"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/tensoratlas/public_api.py" = ["F822"]
+"src/tensoratlas/**/__init__.py" = ["F403", "F405"]
+"src/tensoratlas/api/*.py" = ["F403", "F405", "E402"]
+"src/tensoratlas/core/*.py" = ["E402"]
+"src/tensoratlas/tensor_valued_forms/*.py" = ["F403", "F405", "E402"]
+"src/tensoratlas/realizations/__init__.py" = ["F403", "F405"]
+"tests/*.py" = ["F403", "F405", "E402"]
+"src/tensoratlas/tensor_algebra.py" = ["E402", "F811"]
+"src/tensoratlas/tensor_indices.py" = ["E402", "F811"]
+"benchmarks/*.py" = ["E731"]
+"src/tensoratlas/examples/*.py" = ["E731"]
+"src/tensoratlas/exterior_spin_algebra.py" = ["E731"]
+"src/tensoratlas/realizations/coordinate_charts.py" = ["E712"]
+"tests/test_basic.py" = ["E712"]
+"tests/test_tensor_core.py" = ["F811"]

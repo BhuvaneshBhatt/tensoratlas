@@ -49,6 +49,6 @@ def test_exterior_derivative_squared_is_zero_for_one_form():
     coords = CoordinateSystem("cart", manifold, ("x", "y", "z"))
     basis = coords.coordinate_basis()
     x, y, z = sp.symbols("x y z")
-    alpha = DifferentialForm(basis, 1, {(0,): x*y, (1,): z*x, (2,): y*z})
+    alpha = DifferentialForm(basis, 1, {(0,): x * y, (1,): z * x, (2,): y * z})
     dd_alpha = alpha.exterior_derivative(coordinates=(x, y, z)).exterior_derivative(coordinates=(x, y, z))
     assert all(sp.simplify(value) == 0 for value in dd_alpha.components.values())

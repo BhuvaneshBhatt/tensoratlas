@@ -2,7 +2,6 @@ import sympy as sp
 
 from tensoratlas import ScalarField, VectorField, coordinate_chart, coordinate_map, transform_coordinates
 
-
 # These tests translate a small, direct subset of the reference tensor-analysis
 # tests from the uploaded Tensors.zip archive into the tensoratlas API.
 # Source files used:
@@ -26,7 +25,6 @@ def test_translated_to_polar_symbolic_point_formula():
     assert mapped[1] == sp.atan2(y, x)
 
 
-
 def test_translated_from_polar_symbolic_point_formula():
     cart = coordinate_chart("Euclidean", "Cartesian", 2)
     polar = coordinate_chart("Euclidean", "Polar", 2)
@@ -35,7 +33,6 @@ def test_translated_from_polar_symbolic_point_formula():
 
     assert sp.simplify(mapped[0] - r * sp.cos(theta)) == 0
     assert sp.simplify(mapped[1] - r * sp.sin(theta)) == 0
-
 
 
 def test_translated_polar_roundtrip_for_concrete_point():
@@ -60,7 +57,6 @@ def test_translated_to_spherical_symbolic_point_formula():
     assert mapped[2] == sp.atan2(y, x)
 
 
-
 def test_translated_from_spherical_symbolic_point_formula():
     cart = coordinate_chart("Euclidean", "Cartesian", 3)
     spherical = coordinate_chart("Euclidean", "Spherical", 3)
@@ -70,7 +66,6 @@ def test_translated_from_spherical_symbolic_point_formula():
     assert sp.simplify(mapped[0] - r * sp.sin(theta) * sp.cos(phi)) == 0
     assert sp.simplify(mapped[1] - r * sp.sin(theta) * sp.sin(phi)) == 0
     assert sp.simplify(mapped[2] - r * sp.cos(theta)) == 0
-
 
 
 def test_translated_scalar_field_from_polar_to_cartesian():
@@ -87,7 +82,6 @@ def test_translated_scalar_field_from_polar_to_cartesian():
     assert sp.simplify(transformed.expr - x * sp.sqrt(x**2 + y**2)) == 0
 
 
-
 def test_translated_radial_vector_field_from_polar_to_cartesian():
     cart = coordinate_chart("Euclidean", "Cartesian", 2)
     polar = coordinate_chart("Euclidean", "Polar", 2)
@@ -102,7 +96,6 @@ def test_translated_radial_vector_field_from_polar_to_cartesian():
     assert sp.simplify(transformed.components[1] - y / sp.sqrt(x**2 + y**2)) == 0
 
 
-
 def test_translated_polar_gradient_formula():
     polar = coordinate_chart("Euclidean", "Polar", 2)
     r, theta = polar.symbols()
@@ -112,7 +105,6 @@ def test_translated_polar_gradient_formula():
 
     assert sp.simplify(gradient.components[0] - sp.diff(field_name(r, theta), r)) == 0
     assert sp.simplify(gradient.components[1] - sp.diff(field_name(r, theta), theta) / r**2) == 0
-
 
 
 def test_translated_polar_divergence_formula():
@@ -133,7 +125,6 @@ def test_translated_polar_divergence_formula():
         + sp.diff(second_component(r, theta), theta)
     )
     assert sp.simplify(divergence - expected) == 0
-
 
 
 def test_translated_polar_laplacian_formula():
@@ -162,8 +153,6 @@ def test_translated_cylindrical_to_cartesian_symbolic_point_formula():
     assert sp.simplify(mapped[2] - z) == 0
 
 
-
-
 def test_translated_constant_scalar_field_is_invariant_under_transform():
     polar = coordinate_chart("Euclidean", "Polar", 2)
     cart = coordinate_chart("Euclidean", "Cartesian", 2)
@@ -174,7 +163,6 @@ def test_translated_constant_scalar_field_is_invariant_under_transform():
 
     assert transformed.chart == cart
     assert transformed.expr == 1
-
 
 
 def test_translated_negative_radial_vector_from_polar_to_cartesian():
@@ -189,7 +177,6 @@ def test_translated_negative_radial_vector_from_polar_to_cartesian():
     assert transformed.chart == cart
     assert sp.simplify(transformed.components[0] + x / sp.sqrt(x**2 + y**2)) == 0
     assert sp.simplify(transformed.components[1] + y / sp.sqrt(x**2 + y**2)) == 0
-
 
 
 def test_translated_cartesian_curl_formula_in_three_dimensions():
@@ -213,24 +200,14 @@ def test_translated_cartesian_curl_formula_in_three_dimensions():
     curl_field = vector_field.curl()
     expected = sp.Matrix(
         [
-            [
-                -sp.diff(second_component(x, y, z), z)
-                + sp.diff(third_component(x, y, z), y)
-            ],
-            [
-                sp.diff(first_component(x, y, z), z)
-                - sp.diff(third_component(x, y, z), x)
-            ],
-            [
-                -sp.diff(first_component(x, y, z), y)
-                + sp.diff(second_component(x, y, z), x)
-            ],
+            [-sp.diff(second_component(x, y, z), z) + sp.diff(third_component(x, y, z), y)],
+            [sp.diff(first_component(x, y, z), z) - sp.diff(third_component(x, y, z), x)],
+            [-sp.diff(first_component(x, y, z), y) + sp.diff(second_component(x, y, z), x)],
         ]
     )
 
     assert curl_field.chart == cart
     assert sp.simplify(curl_field.components - expected) == sp.zeros(3, 1)
-
 
 
 def test_translated_cartesian_curl_of_concrete_vector_field():
@@ -259,7 +236,6 @@ def test_translated_cartesian_position_vector_to_polar_components():
     assert sp.simplify(transformed.components[1]) == 0
 
 
-
 def test_translated_cartesian_scalar_to_spherical_formula():
     # Reference source:
     # coordinate-field transformation regression case (test 3)
@@ -272,8 +248,7 @@ def test_translated_cartesian_scalar_to_spherical_formula():
     transformed = scalar_field.transform(coordinate_map(cart, spherical))
 
     assert transformed.chart == spherical
-    assert sp.simplify(transformed.expr - r**2 * sp.sin(theta)**2) == 0
-
+    assert sp.simplify(transformed.expr - r**2 * sp.sin(theta) ** 2) == 0
 
 
 def test_translated_cylindrical_roundtrip_for_concrete_point():
@@ -290,7 +265,6 @@ def test_translated_cylindrical_roundtrip_for_concrete_point():
     assert sp.simplify(roundtrip[2] - 5) == 0
 
 
-
 def test_translated_divergence_of_concrete_cartesian_vector_field():
     # Reference source:
     # documentation-style divergence regression case (test 4)
@@ -299,9 +273,6 @@ def test_translated_divergence_of_concrete_cartesian_vector_field():
     vector_field = VectorField(cart, sp.Matrix([[y], [-x], [z]]), "contravariant")
 
     assert sp.simplify(vector_field.divergence() - 1) == 0
-
-
-
 
 
 def test_translated_cylindrical_laplacian_formula():
@@ -322,7 +293,6 @@ def test_translated_cylindrical_laplacian_formula():
     assert sp.simplify(laplacian - expected) == 0
 
 
-
 def test_translated_polar_laplacian_of_sine_of_radius_squared():
     # Reference source:
     # documentation-style Laplacian regression case (test 3)
@@ -334,7 +304,6 @@ def test_translated_polar_laplacian_of_sine_of_radius_squared():
     assert sp.simplify(scalar_field.laplacian() - expected) == 0
 
 
-
 def test_translated_cartesian_laplacian_of_x_squared():
     # Reference source:
     # documentation-style Laplacian regression case (test 4)
@@ -343,7 +312,6 @@ def test_translated_cartesian_laplacian_of_x_squared():
     scalar_field = ScalarField(cart, x**2)
 
     assert sp.simplify(scalar_field.laplacian() - 2) == 0
-
 
 
 def test_translated_spherical_laplacian_formula():
@@ -360,7 +328,7 @@ def test_translated_spherical_laplacian_formula():
         + 2 * sp.diff(potential(r, theta, phi), r) / r
         + sp.diff(potential(r, theta, phi), (theta, 2)) / r**2
         + sp.diff(potential(r, theta, phi), theta) / (r**2 * sp.tan(theta))
-        + sp.diff(potential(r, theta, phi), (phi, 2)) / (r**2 * sp.sin(theta)**2)
+        + sp.diff(potential(r, theta, phi), (phi, 2)) / (r**2 * sp.sin(theta) ** 2)
     )
     assert laplacian == expected
 
@@ -382,7 +350,6 @@ def test_translated_spherical_dipole_potential_to_cartesian():
     assert sp.simplify(transformed.expr - p * z / (x**2 + y**2 + z**2) ** sp.Rational(3, 2)) == 0
 
 
-
 def test_translated_negative_gradient_of_spherical_dipole_potential():
     # Reference source:
     # coordinate-field transformation regression case (test 11)
@@ -402,7 +369,6 @@ def test_translated_negative_gradient_of_spherical_dipole_potential():
         ]
     )
     assert sp.simplify(electric_field.components - expected) == sp.zeros(3, 1)
-
 
 
 def test_translated_spherical_dipole_field_to_cartesian():
@@ -435,7 +401,6 @@ def test_translated_spherical_dipole_field_to_cartesian():
     assert sp.simplify(transformed.components - expected) == sp.zeros(3, 1)
 
 
-
 def test_translated_dipole_transform_commutes_with_negative_gradient():
     # Reference source:
     # coordinate-field transformation regression case (test 13)
@@ -462,10 +427,9 @@ def test_translated_dipole_transform_commutes_with_negative_gradient():
         cartesian_gradient.variance,
     )
 
-    assert sp.simplify(
-        transformed_negative_gradient.components - negative_cartesian_gradient.components
-    ) == sp.zeros(3, 1)
-
+    assert sp.simplify(transformed_negative_gradient.components - negative_cartesian_gradient.components) == sp.zeros(
+        3, 1
+    )
 
 
 def test_translated_cylindrical_gradient_formula():
@@ -487,7 +451,6 @@ def test_translated_cylindrical_gradient_formula():
     assert sp.simplify(gradient.components - expected) == sp.zeros(3, 1)
 
 
-
 def test_translated_cylindrical_scalar_laplacian_formula():
     # Reference source:
     # documentation-style Laplacian regression case (test 6)
@@ -504,7 +467,6 @@ def test_translated_cylindrical_scalar_laplacian_formula():
         + sp.diff(field_name(r, theta, z), (z, 2))
     )
     assert sp.simplify(laplacian - expected) == 0
-
 
 
 def test_translated_spherical_scalar_laplacian_formula():
@@ -538,7 +500,6 @@ def test_translated_cartesian_to_polar_concrete_point():
     assert sp.simplify(mapped[1] + sp.pi / 4) == 0
 
 
-
 def test_translated_spherical_to_cartesian_concrete_point():
     # Reference source:
     # coordinate-map regression case
@@ -551,7 +512,6 @@ def test_translated_spherical_to_cartesian_concrete_point():
     assert sp.simplify(sp.Matrix(mapped) - expected) == sp.zeros(3, 1)
 
 
-
 def test_translated_spherical_metric_tensor_formula():
     # Reference source:
     # documentation-style coordinate metadata regression case
@@ -560,7 +520,6 @@ def test_translated_spherical_metric_tensor_formula():
 
     expected = sp.diag(1, r**2, r**2 * sp.sin(theta) ** 2)
     assert spherical.metric() == expected
-
 
 
 def test_translated_spherical_scale_factors_formula():
@@ -572,7 +531,6 @@ def test_translated_spherical_scale_factors_formula():
     assert spherical.scale_factors() == (1, sp.Abs(r), sp.Abs(r * sp.sin(theta)))
 
 
-
 def test_translated_spherical_volume_factor_formula():
     # Reference source:
     # documentation-style coordinate metadata regression case
@@ -580,7 +538,6 @@ def test_translated_spherical_volume_factor_formula():
     r, theta, phi = spherical.symbols()
 
     assert sp.simplify(spherical.sqrt_metric_det() - r**2 * sp.Abs(sp.sin(theta))) == 0
-
 
 
 def test_translated_coordinate_map_data_properties_list_contains_core_entries():
@@ -605,7 +562,6 @@ def test_translated_coordinate_map_data_properties_list_contains_core_entries():
     assert expected_subset.issubset(properties)
 
 
-
 def test_translated_cartesian_to_polar_mapping_jacobian_determinant():
     # Reference source:
     # documentation-style coordinate-map metadata regression case
@@ -615,7 +571,6 @@ def test_translated_cartesian_to_polar_mapping_jacobian_determinant():
     mapping = coordinate_map(cart, polar)
 
     assert sp.simplify(mapping.jacobian_det((x, y)) - 1 / sp.sqrt(x**2 + y**2)) == 0
-
 
 
 def test_translated_cartesian_to_polar_mapping_jacobian_formula():
@@ -635,7 +590,6 @@ def test_translated_cartesian_to_polar_mapping_jacobian_formula():
     assert sp.simplify(mapping.jacobian((x, y)) - expected) == sp.zeros(2, 2)
 
 
-
 def test_translated_polar_to_cartesian_mapping_and_inverse_jacobian_are_inverse():
     # Reference source:
     # documentation-style coordinate-map metadata regression case
@@ -647,13 +601,10 @@ def test_translated_polar_to_cartesian_mapping_and_inverse_jacobian_are_inverse(
     mapping = coordinate_map(polar, cart)
 
     jacobian = mapping.jacobian((r_pos, theta))
-    inverse_jacobian = mapping.inverse_jacobian((x, y)).subs(
-        {x: r_pos * sp.cos(theta), y: r_pos * sp.sin(theta)}
-    )
+    inverse_jacobian = mapping.inverse_jacobian((x, y)).subs({x: r_pos * sp.cos(theta), y: r_pos * sp.sin(theta)})
     product = sp.simplify(jacobian * inverse_jacobian)
 
     assert product == sp.eye(2)
-
 
 
 def test_translated_spherical_mapping_jacobian_determinant_formula():
@@ -667,7 +618,6 @@ def test_translated_spherical_mapping_jacobian_determinant_formula():
     assert sp.simplify(mapping.jacobian_det((r, theta, phi)) - r**2 * sp.sin(theta)) == 0
 
 
-
 def test_translated_cartesian_gradient_of_sine_of_radius_squared():
     # Reference source:
     # documentation-style gradient regression case
@@ -679,7 +629,6 @@ def test_translated_cartesian_gradient_of_sine_of_radius_squared():
     assert sp.simplify(scalar_field.gradient().components - expected) == sp.zeros(2, 1)
 
 
-
 def test_translated_cartesian_gradient_of_xyz():
     # Reference source:
     # documentation-style gradient regression case
@@ -688,7 +637,6 @@ def test_translated_cartesian_gradient_of_xyz():
     scalar_field = ScalarField(cart, x * y * z)
 
     assert sp.simplify(scalar_field.gradient().components - sp.Matrix([[y * z], [x * z], [x * y]])) == sp.zeros(3, 1)
-
 
 
 def test_translated_spherical_divergence_of_constant_vector_components():
@@ -703,10 +651,10 @@ def test_translated_spherical_divergence_of_constant_vector_components():
 
 
 from tensoratlas import (
-    list_charts,
-    list_maps,
-    list_charts_with_orthogonal_metric,
     chart_property_names,
+    list_charts,
+    list_charts_with_orthogonal_metric,
+    list_maps,
     mapping_property_names,
     transform_field,
 )
@@ -808,9 +756,9 @@ def test_translated_prolate_metric_formula():
     a = sp.Symbol("a", positive=True, real=True)
 
     expected = sp.diag(
-        a**2 * (sp.sin(nu)**2 + sp.sinh(mu)**2),
-        a**2 * (sp.sin(nu)**2 + sp.sinh(mu)**2),
-        a**2 * sp.sin(nu)**2 * sp.sinh(mu)**2,
+        a**2 * (sp.sin(nu) ** 2 + sp.sinh(mu) ** 2),
+        a**2 * (sp.sin(nu) ** 2 + sp.sinh(mu) ** 2),
+        a**2 * sp.sin(nu) ** 2 * sp.sinh(mu) ** 2,
     )
     assert prolate.metric() == expected
 
@@ -821,9 +769,9 @@ def test_translated_prolate_inverse_metric_formula():
     a = sp.Symbol("a", positive=True, real=True)
 
     expected = sp.diag(
-        1 / (a**2 * (sp.sin(nu)**2 + sp.sinh(mu)**2)),
-        1 / (a**2 * (sp.sin(nu)**2 + sp.sinh(mu)**2)),
-        1 / (a**2 * sp.sin(nu)**2 * sp.sinh(mu)**2),
+        1 / (a**2 * (sp.sin(nu) ** 2 + sp.sinh(mu) ** 2)),
+        1 / (a**2 * (sp.sin(nu) ** 2 + sp.sinh(mu) ** 2)),
+        1 / (a**2 * sp.sin(nu) ** 2 * sp.sinh(mu) ** 2),
     )
     assert sp.simplify(prolate.inverse_metric() - expected) == sp.zeros(3, 3)
 
@@ -844,7 +792,7 @@ def test_translated_elliptic_scale_factors_formula():
     elliptic = coordinate_chart("Euclidean", "Elliptic", 2)
     mu, nu = elliptic.symbols()
     a = sp.Symbol("a", positive=True, real=True)
-    expected = a * sp.sqrt(sp.sin(nu)**2 + sp.sinh(mu)**2)
+    expected = a * sp.sqrt(sp.sin(nu) ** 2 + sp.sinh(mu) ** 2)
 
     scale_factors = elliptic.scale_factors()
 

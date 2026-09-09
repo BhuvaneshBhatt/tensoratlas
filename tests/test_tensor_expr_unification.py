@@ -1,7 +1,9 @@
+from tensoratlas.curvature_normal_forms import canonicalize_curvature_ir_node
+from tensoratlas.curvature_relations import Riemann, curvature_object_to_ir, curvature_reduce_to_ir
 from tensoratlas.semantic_ir import (
+    IRProvenance,
     TensorExpr,
     TensorExprKind,
-    IRProvenance,
     abstract_tensor_expr,
     canonical_ir_key,
     covariant_derivative_ir,
@@ -14,8 +16,6 @@ from tensoratlas.semantic_ir import (
     to_tensor_expr,
     variation_ir,
 )
-from tensoratlas.curvature_relations import Riemann, curvature_object_to_ir, curvature_reduce_to_ir
-from tensoratlas.curvature_normal_forms import canonicalize_curvature_ir_node
 from tensoratlas.variational_gr import metric, riemann, variation
 
 

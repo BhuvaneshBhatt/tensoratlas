@@ -1,0 +1,16 @@
+{
+  "root": "tensoratlas",
+  "historical_helper_api": "tensoratlas.api",
+  "curated_submodules": {
+    "semantics": "tensoratlas.api.semantics",
+    "normalization": "tensoratlas.api.normalization",
+    "realizations": "tensoratlas.api.realizations",
+    "pipeline": "tensoratlas.api.pipeline"
+  },
+  "stability": {
+    "tensoratlas": "stable broad public API",
+    "tensoratlas.api.*": "stable curated API",
+    "tensoratlas.semantics|normalization|realizations": "canonical implementation boundaries",
+    "tensoratlas._internal": "private"
+  }
+}

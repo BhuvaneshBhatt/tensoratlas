@@ -46,7 +46,9 @@ def stress_strain_stiffness_example() -> dict[str, object]:
         for j in range(2):
             for k in range(2):
                 for l in range(2):
-                    stiffness[(i, j, k, l)] = lam * delta(i, j) * delta(k, l) + mu * (delta(i, k) * delta(j, l) + delta(i, l) * delta(j, k))
+                    stiffness[(i, j, k, l)] = lam * delta(i, j) * delta(k, l) + mu * (
+                        delta(i, k) * delta(j, l) + delta(i, l) * delta(j, k)
+                    )
     reconstructed = sp.Matrix(
         [
             [sum(stiffness[(i, j, k, l)] * strain[k, l] for k in range(2) for l in range(2)) for j in range(2)]

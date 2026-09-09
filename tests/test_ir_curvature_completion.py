@@ -1,31 +1,41 @@
-
 from __future__ import annotations
 
+from tensoratlas.basis import cotangent_basis, tangent_basis
 from tensoratlas.charts import get_chart
-from tensoratlas.basis import tangent_basis, cotangent_basis
-from tensoratlas.tensor_core import TensorObject
-from tensoratlas.tensor_indices import TensorIndex, IndexedTensor, IndexedTensorExpr
-from tensoratlas.semantic_ir import TensorExpr
-from tensoratlas.ir_curvature_rewriting import ir_curvature_symbol
 from tensoratlas.ir_curvature_completion import (
-    ir_wedge,
-    ir_hodge,
-    ir_lie,
-    ir_interior,
     compile_indexed_tensor_to_curvature_ir,
     curvature_ir_canonicalization_report,
-    rewrite_operator_ir_node,
     execute_ir_completion_workflow,
     execute_ir_operator_rewriting,
+    ir_hodge,
+    ir_interior,
+    ir_lie,
+    ir_wedge,
+    rewrite_operator_ir_node,
 )
+from tensoratlas.ir_curvature_rewriting import ir_curvature_symbol
+from tensoratlas.semantic_ir import TensorExpr
+from tensoratlas.tensor_core import TensorObject
+from tensoratlas.tensor_indices import IndexedTensor, IndexedTensorExpr, TensorIndex
+
 
 def _tensor(name: str, variance: str, *, symmetry=None):
     chart = get_chart("Euclidean", "Cartesian", 2)
-    tb = tangent_basis(chart); cb = cotangent_basis(chart)
+    tb = tangent_basis(chart)
+    cb = cotangent_basis(chart)
     slot_bases = tuple(tb if v == "u" else cb for v in variance)
     import sympy as sp
+
     arr = sp.MutableDenseNDimArray.zeros(*([2] * len(variance)))
-    return TensorObject(chart=chart, components=arr, variance_spec=variance, slot_bases=slot_bases, name=name, symmetry_metadata=dict(symmetry or {}))
+    return TensorObject(
+        chart=chart,
+        components=arr,
+        variance_spec=variance,
+        slot_bases=slot_bases,
+        name=name,
+        symmetry_metadata=dict(symmetry or {}),
+    )
+
 
 def test_compile_indexed_tensor_to_curvature_ir():
     R = _tensor("Riemann", "llll", symmetry={"riemann": True, "bianchi": True})
@@ -34,11 +44,13 @@ def test_compile_indexed_tensor_to_curvature_ir():
     assert ir.kind == "curvature_symbol"
     assert ir.metadata["family"] == "Riemann"
 
+
 def test_curvature_ir_canonicalization_report():
     Ric = _tensor("Ricci", "ll", symmetry={"ricci_symmetric": True, "symmetric": True})
     t = IndexedTensor(Ric, (TensorIndex("a", "l"), TensorIndex("b", "l")))
     rep = curvature_ir_canonicalization_report(t)
     assert rep.metadata["ir_kind"] == "curvature_symbol"
+
 
 def test_operator_rewriting_wedge_lie_interior_hodge():
     a = TensorExpr(kind="scalar:symbol", payload="a")
@@ -57,17 +69,20 @@ def test_operator_rewriting_wedge_lie_interior_hodge():
     rewritten3, applied3 = rewrite_operator_ir_node(node3)
     assert "cancel_double_hodge" in applied3
 
+
 def test_completion_workflow_curvature_ir():
     node = ir_curvature_symbol("Riemann", 4, name="R")
     rep = execute_ir_completion_workflow(node)
     assert isinstance(rep.confluence_agrees, bool)
     assert rep.primary_rewritten_ir.kind in {"curvature_contraction", "curvature_linear_combo"}
 
+
 def test_execute_ir_operator_rewriting_runs():
     x = TensorExpr(kind="scalar:symbol", payload="x")
     node = ir_hodge(ir_hodge(x))
     rep = execute_ir_operator_rewriting(node)
     assert "cancel_double_hodge" in rep.applied_rules
+
 
 def test_completion_workflow_on_indexed_expr():
     R = _tensor("Riemann", "llll", symmetry={"riemann": True, "bianchi": True})

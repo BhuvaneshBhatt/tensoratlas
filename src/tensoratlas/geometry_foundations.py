@@ -1,16 +1,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable, Optional, Tuple, Any
+from typing import Any, Callable, Optional, Tuple
 
 import sympy as sp
 
 from .basis import TensorBasis, tangent_basis
-from .charts import CoordinateChart
-from .fields import ScalarField, TensorField, VectorField
-from .calculus import covariant_derivative as _covariant_derivative, lie_derivative as _lie_derivative
+from .calculus import covariant_derivative as _covariant_derivative
+from .calculus import lie_derivative as _lie_derivative
 from .exterior import exterior_derivative as _exterior_derivative
+from .fields import ScalarField, TensorField, VectorField
 from .normal_forms import TNFTensorArray, as_tnf_array, tnf_build_array
+from .realizations.coordinate_charts import CoordinateChart
 
 
 @dataclass(frozen=True)
@@ -192,9 +193,11 @@ class ConnectionDef:
         dim = self.chart.dimension
         return tnf_build_array(
             (dim, dim, dim, dim),
-            lambda idx: riem[idx[0], idx[1], idx[2], idx[3]]
-            + riem[idx[0], idx[2], idx[3], idx[1]]
-            + riem[idx[0], idx[3], idx[1], idx[2]],
+            lambda idx: (
+                riem[idx[0], idx[1], idx[2], idx[3]]
+                + riem[idx[0], idx[2], idx[3], idx[1]]
+                + riem[idx[0], idx[3], idx[1], idx[2]]
+            ),
         )
 
     def validate(self, coords: Optional[Tuple[sp.Symbol, ...]] = None) -> dict[str, bool | None]:
@@ -250,32 +253,61 @@ class DifferentialOperatorDef:
 
 # Constructors / convenience layer
 
+
 def manifold(name: str, dimension: int, *, metadata: Optional[dict[str, Any]] = None) -> ManifoldDef:
     return ManifoldDef(name=name, dimension=dimension, metadata=dict(metadata or {}))
 
 
-def chart_definition(manifold: ManifoldDef, chart: CoordinateChart, *, name: Optional[str] = None, metadata: Optional[dict[str, Any]] = None) -> ChartDef:
+def chart_definition(
+    manifold: ManifoldDef,
+    chart: CoordinateChart,
+    *,
+    name: Optional[str] = None,
+    metadata: Optional[dict[str, Any]] = None,
+) -> ChartDef:
     chart_name = name or f"{manifold.name}:{chart.chart_name}"
     return ChartDef(chart_name, manifold.with_chart(chart), chart, dict(metadata or {}))
 
 
-def tangent_bundle(manifold: ManifoldDef, *, name: Optional[str] = None, metadata: Optional[dict[str, Any]] = None) -> BundleDef:
-    return BundleDef(name or f"T({manifold.name})", manifold, manifold.dimension, kind="vector", metadata=dict(metadata or {}))
+def tangent_bundle(
+    manifold: ManifoldDef, *, name: Optional[str] = None, metadata: Optional[dict[str, Any]] = None
+) -> BundleDef:
+    return BundleDef(
+        name or f"T({manifold.name})", manifold, manifold.dimension, kind="vector", metadata=dict(metadata or {})
+    )
 
 
-def cotangent_bundle(manifold: ManifoldDef, *, name: Optional[str] = None, metadata: Optional[dict[str, Any]] = None) -> BundleDef:
+def cotangent_bundle(
+    manifold: ManifoldDef, *, name: Optional[str] = None, metadata: Optional[dict[str, Any]] = None
+) -> BundleDef:
     tangent = name or f"T*({manifold.name})"
-    return BundleDef(tangent, manifold, manifold.dimension, kind="covector", dual_of=f"T({manifold.name})", metadata=dict(metadata or {}))
+    return BundleDef(
+        tangent,
+        manifold,
+        manifold.dimension,
+        kind="covector",
+        dual_of=f"T({manifold.name})",
+        metadata=dict(metadata or {}),
+    )
 
 
-def riemannian_metric_from_chart(chart: CoordinateChart, *, manifold_name: Optional[str] = None, name: str = "g", signature: Optional[tuple[int, int, int]] = None, metadata: Optional[dict[str, Any]] = None) -> MetricDef:
+def riemannian_metric_from_chart(
+    chart: CoordinateChart,
+    *,
+    manifold_name: Optional[str] = None,
+    name: str = "g",
+    signature: Optional[tuple[int, int, int]] = None,
+    metadata: Optional[dict[str, Any]] = None,
+) -> MetricDef:
     base = manifold(manifold_name or chart.metric_name or "M", chart.dimension)
     bundle = tangent_bundle(base, metadata={"chart_name": chart.chart_name})
     sig = signature or (chart.dimension, 0, 0)
     return MetricDef(name=name, bundle=bundle, chart=chart, signature=sig, metadata=dict(metadata or {}))
 
 
-def levi_civita_connection(metric: MetricDef, *, name: str = "∇", metadata: Optional[dict[str, Any]] = None) -> ConnectionDef:
+def levi_civita_connection(
+    metric: MetricDef, *, name: str = "∇", metadata: Optional[dict[str, Any]] = None
+) -> ConnectionDef:
     if metric.chart is None:
         raise ValueError("Levi-Civita construction currently requires a chart-backed metric.")
     return ConnectionDef(
@@ -287,7 +319,6 @@ def levi_civita_connection(metric: MetricDef, *, name: str = "∇", metadata: Op
         metric=metric,
         metadata=dict(metadata or {}),
     )
-
 
 
 def affine_connection_from_coefficients(
@@ -321,7 +352,9 @@ def affine_connection_from_coefficients(
     )
 
 
-def connection_geometry_report(connection: ConnectionDef, coords: Optional[Tuple[sp.Symbol, ...]] = None) -> dict[str, Any]:
+def connection_geometry_report(
+    connection: ConnectionDef, coords: Optional[Tuple[sp.Symbol, ...]] = None
+) -> dict[str, Any]:
     """Return executable diagnostic facts for an affine connection."""
     coeffs = connection.coefficients(coords)
     torsion = connection.torsion_tensor(coords)
@@ -341,16 +374,30 @@ def connection_geometry_report(connection: ConnectionDef, coords: Optional[Tuple
         "validation": connection.validate(coords),
     }
 
-def frame_definition(chart: ChartDef, basis: Optional[TensorBasis] = None, *, name: Optional[str] = None, orthonormal: bool = False, metadata: Optional[dict[str, Any]] = None) -> FrameDef:
+
+def frame_definition(
+    chart: ChartDef,
+    basis: Optional[TensorBasis] = None,
+    *,
+    name: Optional[str] = None,
+    orthonormal: bool = False,
+    metadata: Optional[dict[str, Any]] = None,
+) -> FrameDef:
     active_basis = basis or tangent_basis(chart.chart)
-    return FrameDef(name or active_basis.name, chart, active_basis, orthonormal=orthonormal, metadata=dict(metadata or {}))
+    return FrameDef(
+        name or active_basis.name, chart, active_basis, orthonormal=orthonormal, metadata=dict(metadata or {})
+    )
 
 
-def covariant_derivative_operator(connection: Optional[ConnectionDef] = None, *, name: str = "∇", metadata: Optional[dict[str, Any]] = None) -> DifferentialOperatorDef:
+def covariant_derivative_operator(
+    connection: Optional[ConnectionDef] = None, *, name: str = "∇", metadata: Optional[dict[str, Any]] = None
+) -> DifferentialOperatorDef:
     return DifferentialOperatorDef(name=name, kind="covariant", connection=connection, metadata=dict(metadata or {}))
 
 
-def exterior_derivative_operator(*, name: str = "d", metadata: Optional[dict[str, Any]] = None) -> DifferentialOperatorDef:
+def exterior_derivative_operator(
+    *, name: str = "d", metadata: Optional[dict[str, Any]] = None
+) -> DifferentialOperatorDef:
     return DifferentialOperatorDef(name=name, kind="exterior", metadata=dict(metadata or {}))
 
 
@@ -394,13 +441,13 @@ __all__ = [
     "exterior_derivative_operator",
     "lie_derivative_operator",
     "geometry_summary",
-    "geometry_covariant_derivative_operator",
-    "geometry_exterior_derivative_operator",
-    "geometry_lie_derivative_operator",
+    "geom_covariant_op",
+    "geom_exterior_op",
+    "geom_lie_op",
 ]
 
 
 # Stable aliases that avoid collisions with the abstract-tensor operator layer
-geometry_covariant_derivative_operator = covariant_derivative_operator
-geometry_exterior_derivative_operator = exterior_derivative_operator
-geometry_lie_derivative_operator = lie_derivative_operator
+geom_covariant_op = covariant_derivative_operator
+geom_exterior_op = exterior_derivative_operator
+geom_lie_op = lie_derivative_operator

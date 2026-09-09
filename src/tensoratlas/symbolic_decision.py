@@ -1,15 +1,17 @@
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
 from enum import Enum
 from functools import lru_cache
 from typing import Any
-import warnings
 
 import sympy as sp
 
-from .basic_algebraic_reduce import algebraically_equal_basic, basic_root_canonicalize, is_nested_algebraic_form
-from .simplification_core import light_simplify, canonical_simplify, sympify_expr
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
+from .normalization.algebraic import algebraically_equal_basic, basic_root_canonicalize, is_nested_algebraic_form
+from .simplification_core import canonical_simplify, light_simplify, sympify_expr
 
 
 class DecisionKind(str, Enum):
@@ -34,17 +36,15 @@ class PossibleZeroQWarning(UserWarning):
     pass
 
 
-
 def _short_expr_text(expr: Any, *, maxlen: int = WARNING_EXPR_MAXLEN) -> str:
     try:
         text = str(sympify_expr(expr))
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         text = str(expr)
     text = " ".join(text.split())
     if len(text) <= maxlen:
         return text
     return text[: maxlen - 3] + "..."
-
 
 
 @lru_cache(maxsize=20000)
@@ -59,7 +59,7 @@ def _cached_zero_decision(expr: sp.Expr, mode: str) -> SymbolicDecision:
     if expr.is_number:
         try:
             return SymbolicDecision(DecisionKind.ZERO if expr.equals(0) else DecisionKind.NONZERO, "number-equals")
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             pass
     try:
         cleaned = light_simplify(expr)
@@ -67,7 +67,7 @@ def _cached_zero_decision(expr: sp.Expr, mode: str) -> SymbolicDecision:
             return SymbolicDecision(DecisionKind.ZERO, "light-simplify")
         if cleaned.is_zero is False:
             return SymbolicDecision(DecisionKind.NONZERO, "light-simplify")
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         cleaned = expr
     try:
         if is_nested_algebraic_form(cleaned):
@@ -79,7 +79,7 @@ def _cached_zero_decision(expr: sp.Expr, mode: str) -> SymbolicDecision:
                     return SymbolicDecision(DecisionKind.NONZERO, "basic-root-canonicalize")
                 if reduced != cleaned:
                     cleaned = reduced
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         pass
     try:
         if sp.count_ops(cleaned, visual=False) <= DEFAULT_COMPLEXITY_LIMIT:
@@ -88,7 +88,7 @@ def _cached_zero_decision(expr: sp.Expr, mode: str) -> SymbolicDecision:
                 return SymbolicDecision(DecisionKind.ZERO, "simplify")
             if getattr(s, "is_zero", None) is False:
                 return SymbolicDecision(DecisionKind.NONZERO, "simplify")
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         pass
     if mode != "strict":
         try:
@@ -99,7 +99,7 @@ def _cached_zero_decision(expr: sp.Expr, mode: str) -> SymbolicDecision:
                 if mode not in {"safe", "conservative"}:
                     return SymbolicDecision(DecisionKind.NONZERO, "numeric", True)
                 return SymbolicDecision(DecisionKind.UNCERTAIN, "numeric-nonzero-conservative", True)
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             pass
     return SymbolicDecision(DecisionKind.UNCERTAIN, "fallback")
 
@@ -133,7 +133,7 @@ def equal_decision(left: Any, right: Any, *, mode: str = "safe") -> SymbolicDeci
             if l == r:
                 return SymbolicDecision(DecisionKind.ZERO, "boolean-equality")
             return SymbolicDecision(DecisionKind.NONZERO, "boolean-equality")
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             return SymbolicDecision(DecisionKind.UNCERTAIN, "boolean-fallback")
     algebraic_eq = algebraically_equal_basic(l, r)
     if algebraic_eq is True:
@@ -142,7 +142,9 @@ def equal_decision(left: Any, right: Any, *, mode: str = "safe") -> SymbolicDeci
         return SymbolicDecision(DecisionKind.NONZERO, "equal:basic-algebraic")
     diff = l - r
     decision = zero_decision(diff, mode=mode)
-    return SymbolicDecision(decision.kind, f"equal:{decision.method}", decision.used_numeric_fallback, decision.cache_hit)
+    return SymbolicDecision(
+        decision.kind, f"equal:{decision.method}", decision.used_numeric_fallback, decision.cache_hit
+    )
 
 
 def is_equal(left: Any, right: Any, *, mode: str = "safe") -> bool:

@@ -3,15 +3,15 @@ import sympy as sp
 from tensoratlas.core import (
     CoordinateMap,
     catalog_transition_map,
+    coordinate_curl,
+    coordinate_divergence,
+    coordinate_gradient,
+    coordinate_hessian,
+    coordinate_laplacian,
     list_standard_coordinates,
     standard_coordinate_entry,
     standard_coordinate_map_to_cartesian,
     standard_metric,
-    coordinate_curl,
-    coordinate_gradient,
-    coordinate_hessian,
-    coordinate_laplacian,
-    coordinate_divergence,
     vector_laplacian,
 )
 
@@ -19,10 +19,23 @@ from tensoratlas.core import (
 def test_standard_coordinate_catalog_contains_expected_families():
     names = set(list_standard_coordinates())
     expected = {
-        "cartesian2", "cartesian3", "cartesian4", "polar", "cylindrical", "spherical",
-        "parabolic", "parabolic_cylindrical", "elliptic_cylindrical", "prolate_spheroidal",
-        "oblate_spheroidal", "bipolar", "toroidal", "bispherical", "minkowski_cartesian4",
-        "schwarzschild", "flrw_flat",
+        "cartesian2",
+        "cartesian3",
+        "cartesian4",
+        "polar",
+        "cylindrical",
+        "spherical",
+        "parabolic",
+        "parabolic_cylindrical",
+        "elliptic_cylindrical",
+        "prolate_spheroidal",
+        "oblate_spheroidal",
+        "bipolar",
+        "toroidal",
+        "bispherical",
+        "minkowski_cartesian4",
+        "schwarzschild",
+        "flrw_flat",
     }
     assert expected <= names
 
@@ -86,6 +99,7 @@ def test_schwarzschild_catalog_metric_and_domains():
     assert sp.simplify(metric[1, 1] - 1 / (1 - 2 * M / r)) == 0
     reasons = {item.reason for item in entry.singularities((t, r, theta, phi), {"M": M})}
     assert "Schwarzschild horizon in this chart" in reasons
+
 
 def test_catalog_transition_map_exposes_mapping_alias():
     mapping = catalog_transition_map("cartesian2", "polar")

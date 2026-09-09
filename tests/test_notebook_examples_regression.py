@@ -96,6 +96,12 @@ def test_weyl_decomposition_in_n3_and_n4():
 
 def test_regression_benchmark_harness_runs_and_returns_canonical_keys():
     results = run_regression_benchmarks()
-    assert {r.name for r in results} >= {"schwarzschild_bianchi", "sphere_decomposition", "eh_variation", "weyl_n3", "weyl_n4"}
+    assert {r.name for r in results} >= {
+        "schwarzschild_bianchi",
+        "sphere_decomposition",
+        "eh_variation",
+        "weyl_n3",
+        "weyl_n4",
+    }
     assert all(r.seconds >= 0 for r in results)
     assert all(r.canonical_key is not None for r in results)

@@ -1,12 +1,11 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-from .semantic_ir import TensorExpr
-from .ir_rewriting import rewrite_tensor_expr, materialize_ir_native
 from .ir_curvature_rewriting import execute_ir_curvature_rewriting
+from .ir_rewriting import materialize_ir_native, rewrite_tensor_expr
+from .semantic_ir import TensorExpr
 
 
 @dataclass(frozen=True)
@@ -71,8 +70,14 @@ def _curvature_meta_signature(node: TensorExpr):
 def _ir_deep_key(node: TensorExpr):
     special = _curvature_meta_signature(node)
     if node.kind in {
-        "curvature_linear_combo", "indexed_expr:add", "indexed_expr:tensor_product", "indexed_expr:mul",
-        "scalar:add", "scalar:mul", "contraction", "wedge"
+        "curvature_linear_combo",
+        "indexed_expr:add",
+        "indexed_expr:tensor_product",
+        "indexed_expr:mul",
+        "scalar:add",
+        "scalar:mul",
+        "contraction",
+        "wedge",
     }:
         child_keys = tuple(sorted((_ir_deep_key(ch) for ch in node.children), key=repr))
     else:
@@ -83,8 +88,14 @@ def _ir_deep_key(node: TensorExpr):
 def canonicalize_curvature_ir_node(node: TensorExpr) -> TensorExpr:
     children = tuple(canonicalize_curvature_ir_node(ch) for ch in node.children)
     if node.kind in {
-        "curvature_linear_combo", "indexed_expr:add", "indexed_expr:tensor_product", "indexed_expr:mul",
-        "scalar:add", "scalar:mul", "contraction", "wedge"
+        "curvature_linear_combo",
+        "indexed_expr:add",
+        "indexed_expr:tensor_product",
+        "indexed_expr:mul",
+        "scalar:add",
+        "scalar:mul",
+        "contraction",
+        "wedge",
     }:
         children = tuple(sorted(children, key=_ir_deep_key))
     return TensorExpr(kind=node.kind, payload=node.payload, children=children, metadata=dict(node.metadata))
@@ -142,7 +153,9 @@ def compile_indexed_tensor_to_curvature_ir(obj: Any) -> TensorExpr:
     dim = getattr(obj, "dimension", None)
     name = getattr(obj, "name", None)
     if fam is not None and dim is not None:
-        return TensorExpr(kind="curvature_symbol", metadata={"family": str(fam), "dimension": int(dim), "name": name or fam})
+        return TensorExpr(
+            kind="curvature_symbol", metadata={"family": str(fam), "dimension": int(dim), "name": name or fam}
+        )
     raise TypeError("Expected indexed tensor/expression, curvature-like object, or TensorExpr.")
 
 
@@ -163,20 +176,36 @@ def _rewrite_operator_once(node: TensorExpr):
     if node.kind == "wedge" and len(node.children) == 1:
         return node.children[0], ("collapse_singleton_wedge",)
 
-    if node.kind == "derivative" and len(node.children) == 1 and node.children[0].kind in {"wedge", "scalar:add", "indexed_expr:add", "curvature_linear_combo"}:
+    if (
+        node.kind == "derivative"
+        and len(node.children) == 1
+        and node.children[0].kind in {"wedge", "scalar:add", "indexed_expr:add", "curvature_linear_combo"}
+    ):
         child = node.children[0]
-        new_children = tuple(TensorExpr(kind="derivative", children=(c,), metadata=dict(node.metadata)) for c in child.children)
-        return TensorExpr(kind=child.kind, children=new_children, metadata=dict(child.metadata)), ("distribute_derivative_over_ir_operator",)
+        new_children = tuple(
+            TensorExpr(kind="derivative", children=(c,), metadata=dict(node.metadata)) for c in child.children
+        )
+        return TensorExpr(kind=child.kind, children=new_children, metadata=dict(child.metadata)), (
+            "distribute_derivative_over_ir_operator",
+        )
 
     if node.kind == "lie" and len(node.children) == 1 and node.children[0].kind == "wedge":
         child = node.children[0]
-        new_children = tuple(TensorExpr(kind="lie", children=(c,), metadata=dict(node.metadata)) for c in child.children)
-        return TensorExpr(kind="wedge", children=new_children, metadata=dict(child.metadata)), ("distribute_lie_over_wedge",)
+        new_children = tuple(
+            TensorExpr(kind="lie", children=(c,), metadata=dict(node.metadata)) for c in child.children
+        )
+        return TensorExpr(kind="wedge", children=new_children, metadata=dict(child.metadata)), (
+            "distribute_lie_over_wedge",
+        )
 
     if node.kind == "interior" and len(node.children) == 1 and node.children[0].kind == "wedge":
         child = node.children[0]
-        new_children = tuple(TensorExpr(kind="interior", children=(c,), metadata=dict(node.metadata)) for c in child.children)
-        return TensorExpr(kind="wedge", children=new_children, metadata=dict(child.metadata)), ("distribute_interior_over_wedge",)
+        new_children = tuple(
+            TensorExpr(kind="interior", children=(c,), metadata=dict(node.metadata)) for c in child.children
+        )
+        return TensorExpr(kind="wedge", children=new_children, metadata=dict(child.metadata)), (
+            "distribute_interior_over_wedge",
+        )
 
     return node, tuple()
 
@@ -188,7 +217,9 @@ def rewrite_operator_ir_node(node: TensorExpr):
         nch, appl = rewrite_operator_ir_node(ch)
         children.append(nch)
         applied_all.extend(appl)
-    node = canonicalize_curvature_ir_node(TensorExpr(kind=node.kind, payload=node.payload, children=tuple(children), metadata=dict(node.metadata)))
+    node = canonicalize_curvature_ir_node(
+        TensorExpr(kind=node.kind, payload=node.payload, children=tuple(children), metadata=dict(node.metadata))
+    )
     changed = True
     while changed:
         node2, appl = _rewrite_operator_once(node)

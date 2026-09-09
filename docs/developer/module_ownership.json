@@ -1,0 +1,758 @@
+{
+  "tensoratlas": {
+    "path": "src/tensoratlas/__init__.py",
+    "status": "public_api"
+  },
+  "tensoratlas._compat": {
+    "path": "src/tensoratlas/_compat.py",
+    "status": "compatibility_infrastructure"
+  },
+  "tensoratlas._fallback_errors": {
+    "path": "src/tensoratlas/_fallback_errors.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas._internal.sympy_matrix_guard": {
+    "path": "src/tensoratlas/_internal/sympy_matrix_guard.py",
+    "status": "internal"
+  },
+  "tensoratlas.abstract_tensor": {
+    "path": "src/tensoratlas/abstract_tensor.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.algebraic": {
+    "path": "src/tensoratlas/algebraic/__init__.py",
+    "status": "public_api"
+  },
+  "tensoratlas.algebraic._validation": {
+    "path": "src/tensoratlas/algebraic/_validation.py",
+    "status": "semantics"
+  },
+  "tensoratlas.algebraic.decomposition": {
+    "path": "src/tensoratlas/algebraic/decomposition.py",
+    "status": "semantics"
+  },
+  "tensoratlas.algebraic.varieties": {
+    "path": "src/tensoratlas/algebraic/varieties.py",
+    "status": "semantics"
+  },
+  "tensoratlas.algebraic_semantic_geometry": {
+    "path": "src/tensoratlas/algebraic_semantic_geometry.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.api": {
+    "path": "src/tensoratlas/api/__init__.py",
+    "status": "public_api"
+  },
+  "tensoratlas.api.legacy": {
+    "path": "src/tensoratlas/api/legacy.py",
+    "status": "public_api"
+  },
+  "tensoratlas.api.normalization": {
+    "path": "src/tensoratlas/api/normalization.py",
+    "status": "public_api"
+  },
+  "tensoratlas.api.pipeline": {
+    "path": "src/tensoratlas/api/pipeline.py",
+    "status": "public_api"
+  },
+  "tensoratlas.api.realizations": {
+    "path": "src/tensoratlas/api/realizations.py",
+    "status": "public_api"
+  },
+  "tensoratlas.api.semantics": {
+    "path": "src/tensoratlas/api/semantics.py",
+    "status": "public_api"
+  },
+  "tensoratlas.basic_algebraic_reduce": {
+    "path": "src/tensoratlas/basic_algebraic_reduce.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.basis": {
+    "path": "src/tensoratlas/basis.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.builtin_maps": {
+    "path": "src/tensoratlas/builtin_maps.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.bundle_identity": {
+    "path": "src/tensoratlas/bundle_identity.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.cache_utils": {
+    "path": "src/tensoratlas/cache_utils.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.calculus": {
+    "path": "src/tensoratlas/calculus.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.canonical_keys": {
+    "path": "src/tensoratlas/canonical_keys.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.canonicalization_core": {
+    "path": "src/tensoratlas/canonicalization_core.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.charts": {
+    "path": "src/tensoratlas/charts.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.comparison_utils": {
+    "path": "src/tensoratlas/comparison_utils.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.completion_manager": {
+    "path": "src/tensoratlas/completion_manager.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.conflict_priority_geometry_engine": {
+    "path": "src/tensoratlas/conflict_priority_geometry_engine.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.connection_curvature": {
+    "path": "src/tensoratlas/connection_curvature.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.contracts": {
+    "path": "src/tensoratlas/contracts/__init__.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.contracts.bridges": {
+    "path": "src/tensoratlas/contracts/bridges.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.contracts.normal_forms": {
+    "path": "src/tensoratlas/contracts/normal_forms.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.contracts.provenance": {
+    "path": "src/tensoratlas/contracts/provenance.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core": {
+    "path": "src/tensoratlas/core/__init__.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.components": {
+    "path": "src/tensoratlas/core/components.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.conventions": {
+    "path": "src/tensoratlas/core/conventions.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.coordinate_maps": {
+    "path": "src/tensoratlas/core/coordinate_maps.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.coordinate_tools": {
+    "path": "src/tensoratlas/core/coordinate_tools.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.curvature": {
+    "path": "src/tensoratlas/core/curvature.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.derivatives": {
+    "path": "src/tensoratlas/core/derivatives.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.exterior_forms": {
+    "path": "src/tensoratlas/core/exterior_forms.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.field_transformations": {
+    "path": "src/tensoratlas/core/field_transformations.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.graded_algebra": {
+    "path": "src/tensoratlas/core/graded_algebra.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.indices": {
+    "path": "src/tensoratlas/core/indices.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.manifolds": {
+    "path": "src/tensoratlas/core/manifolds.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.multiterm_identities": {
+    "path": "src/tensoratlas/core/multiterm_identities.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.permutation_canonicalization": {
+    "path": "src/tensoratlas/core/permutation_canonicalization.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.permutation_group_backend": {
+    "path": "src/tensoratlas/core/permutation_group_backend.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.realization": {
+    "path": "src/tensoratlas/core/realization.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.symbolic_arrays": {
+    "path": "src/tensoratlas/core/symbolic_arrays.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.symbolic_utils": {
+    "path": "src/tensoratlas/core/symbolic_utils.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.symmetries": {
+    "path": "src/tensoratlas/core/symmetries.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.tensor_expr": {
+    "path": "src/tensoratlas/core/tensor_expr.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.tensor_heads": {
+    "path": "src/tensoratlas/core/tensor_heads.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.tensor_identities": {
+    "path": "src/tensoratlas/core/tensor_identities.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.tensor_monomial_encoding": {
+    "path": "src/tensoratlas/core/tensor_monomial_encoding.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.variational_calculus": {
+    "path": "src/tensoratlas/core/variational_calculus.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.core.vector_calculus": {
+    "path": "src/tensoratlas/core/vector_calculus.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.covariant_variational_geometry": {
+    "path": "src/tensoratlas/covariant_variational_geometry.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.critical_pair_rewrite_engine": {
+    "path": "src/tensoratlas/critical_pair_rewrite_engine.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.curvature_normal_forms": {
+    "path": "src/tensoratlas/curvature_normal_forms.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.curvature_relations": {
+    "path": "src/tensoratlas/curvature_relations.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.declarations": {
+    "path": "src/tensoratlas/declarations.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.devcheck": {
+    "path": "src/tensoratlas/devcheck.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.differential_forms_frame": {
+    "path": "src/tensoratlas/differential_forms_frame.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.display": {
+    "path": "src/tensoratlas/display.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.dummy_multiterm_reduction": {
+    "path": "src/tensoratlas/dummy_multiterm_reduction.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.errors": {
+    "path": "src/tensoratlas/errors.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.examples": {
+    "path": "src/tensoratlas/examples/__init__.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.examples.canonicalization": {
+    "path": "src/tensoratlas/examples/canonicalization.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.examples.cartan_geometry": {
+    "path": "src/tensoratlas/examples/cartan_geometry.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.examples.coordinate_calculus": {
+    "path": "src/tensoratlas/examples/coordinate_calculus.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.examples.differential_forms": {
+    "path": "src/tensoratlas/examples/differential_forms.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.examples.electromagnetism": {
+    "path": "src/tensoratlas/examples/electromagnetism.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.examples.geometric_algebra": {
+    "path": "src/tensoratlas/examples/geometric_algebra.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.examples.physical_tensors": {
+    "path": "src/tensoratlas/examples/physical_tensors.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.examples.relativity": {
+    "path": "src/tensoratlas/examples/relativity.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.examples.tensor_theory": {
+    "path": "src/tensoratlas/examples/tensor_theory.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.examples.usability": {
+    "path": "src/tensoratlas/examples/usability.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.examples.visualizations": {
+    "path": "src/tensoratlas/examples/visualizations.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.exterior": {
+    "path": "src/tensoratlas/exterior.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.exterior_geometry": {
+    "path": "src/tensoratlas/exterior_geometry.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.exterior_spin_algebra": {
+    "path": "src/tensoratlas/exterior_spin_algebra.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.fields": {
+    "path": "src/tensoratlas/fields.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.geometric_algebra": {
+    "path": "src/tensoratlas/geometric_algebra/__init__.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.geometric_algebra.algebra": {
+    "path": "src/tensoratlas/geometric_algebra/algebra.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.geometric_algebra.multivector": {
+    "path": "src/tensoratlas/geometric_algebra/multivector.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.geometric_algebra.operations": {
+    "path": "src/tensoratlas/geometric_algebra/operations.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.geometry_components": {
+    "path": "src/tensoratlas/geometry_components.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.geometry_foundations": {
+    "path": "src/tensoratlas/geometry_foundations.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.geometry_models": {
+    "path": "src/tensoratlas/geometry_models.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.geometry_rewrite_transport": {
+    "path": "src/tensoratlas/geometry_rewrite_transport.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.geometry_workflows": {
+    "path": "src/tensoratlas/geometry_workflows.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.graph_iso": {
+    "path": "src/tensoratlas/graph_iso.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.identity_basis_expansion": {
+    "path": "src/tensoratlas/identity_basis_expansion.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.indexed_api": {
+    "path": "src/tensoratlas/indexed_api.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.indexed_compare": {
+    "path": "src/tensoratlas/indexed_compare.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.indexed_config": {
+    "path": "src/tensoratlas/indexed_config.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.indexed_core": {
+    "path": "src/tensoratlas/indexed_core.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.indexed_expr": {
+    "path": "src/tensoratlas/indexed_expr.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.indexed_normal_form": {
+    "path": "src/tensoratlas/indexed_normal_form.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.indexed_normalization": {
+    "path": "src/tensoratlas/indexed_normalization.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.indexed_patterns": {
+    "path": "src/tensoratlas/indexed_patterns.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.indexed_pipeline": {
+    "path": "src/tensoratlas/indexed_pipeline.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.indexed_reconstruct": {
+    "path": "src/tensoratlas/indexed_reconstruct.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.indexed_render": {
+    "path": "src/tensoratlas/indexed_render.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.indexed_rewrite": {
+    "path": "src/tensoratlas/indexed_rewrite.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.indexed_spaces": {
+    "path": "src/tensoratlas/indexed_spaces.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.ir_curvature_completion": {
+    "path": "src/tensoratlas/ir_curvature_completion.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.ir_curvature_rewriting": {
+    "path": "src/tensoratlas/ir_curvature_rewriting.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.ir_rewriting": {
+    "path": "src/tensoratlas/ir_rewriting.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.layers": {
+    "path": "src/tensoratlas/layers.py",
+    "status": "pipeline"
+  },
+  "tensoratlas.mappings": {
+    "path": "src/tensoratlas/mappings.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.normal_forms": {
+    "path": "src/tensoratlas/normal_forms.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.normalization": {
+    "path": "src/tensoratlas/normalization/__init__.py",
+    "status": "normalization"
+  },
+  "tensoratlas.normalization.abstract_tensors": {
+    "path": "src/tensoratlas/normalization/abstract_tensors.py",
+    "status": "normalization"
+  },
+  "tensoratlas.normalization.algebraic": {
+    "path": "src/tensoratlas/normalization/algebraic.py",
+    "status": "normalization"
+  },
+  "tensoratlas.normalization.differential_geometry": {
+    "path": "src/tensoratlas/normalization/differential_geometry.py",
+    "status": "normalization"
+  },
+  "tensoratlas.normalization.expressions": {
+    "path": "src/tensoratlas/normalization/expressions.py",
+    "status": "normalization"
+  },
+  "tensoratlas.normalization.fierz": {
+    "path": "src/tensoratlas/normalization/fierz.py",
+    "status": "normalization"
+  },
+  "tensoratlas.normalization.forms": {
+    "path": "src/tensoratlas/normalization/forms.py",
+    "status": "normalization"
+  },
+  "tensoratlas.normalization.indexed_tensors": {
+    "path": "src/tensoratlas/normalization/indexed_tensors.py",
+    "status": "normalization"
+  },
+  "tensoratlas.normalization.protocols": {
+    "path": "src/tensoratlas/normalization/protocols.py",
+    "status": "normalization"
+  },
+  "tensoratlas.normalization.tensor_reduction": {
+    "path": "src/tensoratlas/normalization/tensor_reduction.py",
+    "status": "normalization"
+  },
+  "tensoratlas.notebook_examples": {
+    "path": "src/tensoratlas/notebook_examples.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.performance_engineering": {
+    "path": "src/tensoratlas/performance_engineering.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.pipeline": {
+    "path": "src/tensoratlas/pipeline.py",
+    "status": "pipeline"
+  },
+  "tensoratlas.priority_reduction": {
+    "path": "src/tensoratlas/priority_reduction.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.priority_rewrite_engine": {
+    "path": "src/tensoratlas/priority_rewrite_engine.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.public_api": {
+    "path": "src/tensoratlas/public_api.py",
+    "status": "public_api"
+  },
+  "tensoratlas.realizations": {
+    "path": "src/tensoratlas/realizations/__init__.py",
+    "status": "realizations"
+  },
+  "tensoratlas.realizations.adapters": {
+    "path": "src/tensoratlas/realizations/adapters.py",
+    "status": "realizations"
+  },
+  "tensoratlas.realizations.clifford_matrices": {
+    "path": "src/tensoratlas/realizations/clifford_matrices.py",
+    "status": "realizations"
+  },
+  "tensoratlas.realizations.components": {
+    "path": "src/tensoratlas/realizations/components.py",
+    "status": "realizations"
+  },
+  "tensoratlas.realizations.context": {
+    "path": "src/tensoratlas/realizations/context.py",
+    "status": "realizations"
+  },
+  "tensoratlas.realizations.coordinate_charts": {
+    "path": "src/tensoratlas/realizations/coordinate_charts.py",
+    "status": "realizations"
+  },
+  "tensoratlas.realizations.differential_geometry": {
+    "path": "src/tensoratlas/realizations/differential_geometry.py",
+    "status": "realizations"
+  },
+  "tensoratlas.realizations.forms_cartan": {
+    "path": "src/tensoratlas/realizations/forms_cartan.py",
+    "status": "realizations"
+  },
+  "tensoratlas.realizations.protocols": {
+    "path": "src/tensoratlas/realizations/protocols.py",
+    "status": "realizations"
+  },
+  "tensoratlas.realizations.tensor_arrays": {
+    "path": "src/tensoratlas/realizations/tensor_arrays.py",
+    "status": "realizations"
+  },
+  "tensoratlas.realizations.tensor_valued_forms": {
+    "path": "src/tensoratlas/realizations/tensor_valued_forms.py",
+    "status": "realizations"
+  },
+  "tensoratlas.realizations.vector_calculus": {
+    "path": "src/tensoratlas/realizations/vector_calculus.py",
+    "status": "realizations"
+  },
+  "tensoratlas.relativity": {
+    "path": "src/tensoratlas/relativity/__init__.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.relativity.curvature": {
+    "path": "src/tensoratlas/relativity/curvature.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.relativity.geodesics": {
+    "path": "src/tensoratlas/relativity/geodesics.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.relativity.inspection": {
+    "path": "src/tensoratlas/relativity/inspection.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.relativity.metrics": {
+    "path": "src/tensoratlas/relativity/metrics.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.relativity.plotting": {
+    "path": "src/tensoratlas/relativity/plotting.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.return_policy": {
+    "path": "src/tensoratlas/return_policy.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.rewrite_families": {
+    "path": "src/tensoratlas/rewrite_families.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.semantic_core": {
+    "path": "src/tensoratlas/semantic_core.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.semantic_exterior_spin": {
+    "path": "src/tensoratlas/semantic_exterior_spin.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.semantic_identity_components": {
+    "path": "src/tensoratlas/semantic_identity_components.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.semantic_ir": {
+    "path": "src/tensoratlas/semantic_ir.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.semantic_matching": {
+    "path": "src/tensoratlas/semantic_matching.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.semantic_ops": {
+    "path": "src/tensoratlas/semantic_ops.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.semantic_rewriting": {
+    "path": "src/tensoratlas/semantic_rewriting.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.semantic_transport_rewrite": {
+    "path": "src/tensoratlas/semantic_transport_rewrite.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.semantic_transport_rules": {
+    "path": "src/tensoratlas/semantic_transport_rules.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.semantics": {
+    "path": "src/tensoratlas/semantics/__init__.py",
+    "status": "semantics"
+  },
+  "tensoratlas.semantics.abstract_tensors": {
+    "path": "src/tensoratlas/semantics/abstract_tensors.py",
+    "status": "semantics"
+  },
+  "tensoratlas.semantics.charts": {
+    "path": "src/tensoratlas/semantics/charts.py",
+    "status": "semantics"
+  },
+  "tensoratlas.semantics.forms": {
+    "path": "src/tensoratlas/semantics/forms.py",
+    "status": "semantics"
+  },
+  "tensoratlas.semantics.indexed_tensors": {
+    "path": "src/tensoratlas/semantics/indexed_tensors.py",
+    "status": "semantics"
+  },
+  "tensoratlas.semantics.protocols": {
+    "path": "src/tensoratlas/semantics/protocols.py",
+    "status": "semantics"
+  },
+  "tensoratlas.semantics.spinors": {
+    "path": "src/tensoratlas/semantics/spinors.py",
+    "status": "semantics"
+  },
+  "tensoratlas.signed_contraction_canonicalization": {
+    "path": "src/tensoratlas/signed_contraction_canonicalization.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.simplification_core": {
+    "path": "src/tensoratlas/simplification_core.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.simplification_policy": {
+    "path": "src/tensoratlas/simplification_policy.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.standard_tensor_library": {
+    "path": "src/tensoratlas/standard_tensor_library.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.symbolic_decision": {
+    "path": "src/tensoratlas/symbolic_decision.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.symbolic_simplification_policy": {
+    "path": "src/tensoratlas/symbolic_simplification_policy.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.symmetry_confluence_engine": {
+    "path": "src/tensoratlas/symmetry_confluence_engine.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.tensor_algebra": {
+    "path": "src/tensoratlas/tensor_algebra.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.tensor_core": {
+    "path": "src/tensoratlas/tensor_core.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.tensor_expr_canonicalization": {
+    "path": "src/tensoratlas/tensor_expr_canonicalization.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.tensor_indices": {
+    "path": "src/tensoratlas/tensor_indices.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.tensor_valued_forms": {
+    "path": "src/tensoratlas/tensor_valued_forms/__init__.py",
+    "status": "compatibility"
+  },
+  "tensoratlas.tensor_valued_forms.cartan": {
+    "path": "src/tensoratlas/tensor_valued_forms/cartan.py",
+    "status": "compatibility"
+  },
+  "tensoratlas.tensor_valued_forms.valued": {
+    "path": "src/tensoratlas/tensor_valued_forms/valued.py",
+    "status": "compatibility"
+  },
+  "tensoratlas.tensorform_engine": {
+    "path": "src/tensoratlas/tensorform_engine.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.tensorform_planning": {
+    "path": "src/tensoratlas/tensorform_planning.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.tensorform_special": {
+    "path": "src/tensoratlas/tensorform_special.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.tensorform_types": {
+    "path": "src/tensoratlas/tensorform_types.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.unified_reduction": {
+    "path": "src/tensoratlas/unified_reduction.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.validation": {
+    "path": "src/tensoratlas/validation.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.variational_gr": {
+    "path": "src/tensoratlas/variational_gr.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.variational_tensor_expr": {
+    "path": "src/tensoratlas/variational_tensor_expr.py",
+    "status": "transitional_implementation"
+  },
+  "tensoratlas.variational_workflows": {
+    "path": "src/tensoratlas/variational_workflows.py",
+    "status": "transitional_implementation"
+  }
+}

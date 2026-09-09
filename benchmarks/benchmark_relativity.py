@@ -3,6 +3,7 @@
 Run with:
     python benchmarks/benchmark_relativity.py
 """
+
 from __future__ import annotations
 
 from time import perf_counter

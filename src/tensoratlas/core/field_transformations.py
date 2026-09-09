@@ -1,9 +1,12 @@
 """Coordinate-field transformation workflows for scalar, vector, covector, tensor, and density fields between charts."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from itertools import product
 from typing import Any, Mapping, Sequence
+
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
 
 from .coordinate_tools import CoordinateMap, coordinate_map_between, standard_coordinate_entry
 from .manifolds import TensorKernelError
@@ -22,23 +25,23 @@ def _simplify(value: Scalar) -> Scalar:
     Full SymPy simplification routines can become extremely expensive on chart
     maps involving ``atan2``, square roots, and absolute values. Coordinate
     transformations are called component-by-component, so keep the default pass
-    deliberately bounded. Users can always simplify returned components later.
+    bounded. Users can always simplify returned components later.
     """
     try:
         ops = value.count_ops() if hasattr(value, "count_ops") else 0
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         ops = 0
     if ops > 32:
         return value
     sp = _require_sympy("scalar simplification")
     try:
         value = sp.cancel(value)
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         pass
     try:
         if hasattr(value, "count_ops") and value.count_ops() <= 24:
             return sp.cancel(sp.trigsimp(value))
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         pass
     return value
 
@@ -47,7 +50,6 @@ def _substitute_source_to_target(value: Scalar, cmap: CoordinateMap) -> Scalar:
     if cmap.inverse is None:
         raise TensorKernelError("Transforming a field to target coordinates requires an inverse branch.")
     return value.subs(dict(zip(cmap.source_symbols, cmap.inverse))) if hasattr(value, "subs") else value
-
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,11 +97,13 @@ def transform_scalar_field(expression: Scalar, cmap: CoordinateMap, *, density_w
             raise TensorKernelError("Density transformation requires an inverse Jacobian.")
         det = _require_sympy().Abs(_matrix(inv_jac).det())
         det = _substitute_source_to_target(det, cmap)
-        value = det ** density_weight * value
+        value = det**density_weight * value
     return _simplify(value)
 
 
-def transform_tensor_field(components: Any, cmap: CoordinateMap, variance: Sequence[str], *, density_weight: int | float = 0) -> FieldTransformationResult:
+def transform_tensor_field(
+    components: Any, cmap: CoordinateMap, variance: Sequence[str], *, density_weight: int | float = 0
+) -> FieldTransformationResult:
     """Transform tensor components from source coordinates to target coordinates.
 
     Contravariant slots use ``dy^a/dx^i``; covariant slots use
@@ -122,7 +126,7 @@ def transform_tensor_field(components: Any, cmap: CoordinateMap, variance: Seque
         if inv is None:
             raise TensorKernelError("Tensor-density transformation requires an inverse Jacobian.")
         density_jacobian = _substitute_source_to_target(_require_sympy().Abs(_matrix(inv).det()), cmap)
-        inv_det_factor = density_jacobian ** density_weight
+        inv_det_factor = density_jacobian**density_weight
 
     source_terms: list[tuple[tuple[int, ...], Scalar]] = []
     for source_key in iter_indices(arr.dimensions):
@@ -145,7 +149,11 @@ def transform_tensor_field(components: Any, cmap: CoordinateMap, variance: Seque
         return _simplify(total)
 
     shape = (dim_target,) * arr.rank
-    field_type = "tensor_density" if density_weight else ("tensor" if arr.rank != 1 else ("vector" if normalized_variance[0] == "up" else "covector"))
+    field_type = (
+        "tensor_density"
+        if density_weight
+        else ("tensor" if arr.rank != 1 else ("vector" if normalized_variance[0] == "up" else "covector"))
+    )
     convention_metadata = {
         "component_basis": "coordinate",
         "density_convention": "target components use |det(d source / d target)|^weight",
@@ -171,7 +179,15 @@ def transform_tensor_field(components: Any, cmap: CoordinateMap, variance: Seque
     )
 
 
-def transform_field(field: Any, source: str | CoordinateMap, target: str | None = None, *, field_type: str = "scalar", variance: Sequence[str] | str | None = None, density_weight: int | float = 0) -> FieldTransformationResult | Scalar:
+def transform_field(
+    field: Any,
+    source: str | CoordinateMap,
+    target: str | None = None,
+    *,
+    field_type: str = "scalar",
+    variance: Sequence[str] | str | None = None,
+    density_weight: int | float = 0,
+) -> FieldTransformationResult | Scalar:
     """Transform scalar, vector, covector, tensor, or tensor-density fields.
 
     ``source`` may be a ``CoordinateMap`` or the name of a standard coordinate
@@ -186,7 +202,9 @@ def transform_field(field: Any, source: str | CoordinateMap, target: str | None 
         cmap = coordinate_map_between(source, target)
     normalized = field_type.strip().lower().replace("_", "-")
     if normalized in {"scalar", "scalar-density"}:
-        return transform_scalar_field(field, cmap, density_weight=density_weight if normalized == "scalar-density" else density_weight)
+        return transform_scalar_field(
+            field, cmap, density_weight=density_weight if normalized == "scalar-density" else density_weight
+        )
     if normalized == "vector":
         return transform_tensor_field(field, cmap, ("up",), density_weight=density_weight)
     if normalized == "covector":
@@ -208,5 +226,7 @@ def transform_covector_field(components: Sequence[Scalar], cmap: CoordinateMap) 
     return transform_tensor_field(tuple(components), cmap, ("down",))
 
 
-def transform_tensor_density(components: Any, cmap: CoordinateMap, variance: Sequence[str], weight: int | float) -> FieldTransformationResult:
+def transform_tensor_density(
+    components: Any, cmap: CoordinateMap, variance: Sequence[str], weight: int | float
+) -> FieldTransformationResult:
     return transform_tensor_field(components, cmap, variance, density_weight=weight)

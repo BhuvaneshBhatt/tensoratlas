@@ -9,6 +9,5 @@ from pprint import pprint
 
 from tensoratlas.examples.usability import usability_workflow_examples
 
-
 if __name__ == "__main__":
     pprint(usability_workflow_examples())

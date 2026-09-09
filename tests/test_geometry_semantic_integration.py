@@ -3,15 +3,15 @@ from __future__ import annotations
 import sympy as sp
 
 from tensoratlas import (
-    coordinate_chart,
-    orthonormal_tangent_basis,
-    clifford_algebra,
-    spin_connection,
-    exterior_form_nf,
-    unified_tensor_normal_form,
-    compare_unified_normal_forms,
-    semantic_ir_for_object,
     canonical_semantic_form,
+    clifford_algebra,
+    compare_unified_normal_forms,
+    coordinate_chart,
+    exterior_form_nf,
+    orthonormal_tangent_basis,
+    semantic_ir_for_object,
+    spin_connection,
+    unified_tensor_normal_form,
 )
 
 

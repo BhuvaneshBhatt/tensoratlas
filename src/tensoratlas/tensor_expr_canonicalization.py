@@ -6,10 +6,13 @@ from typing import Any, Mapping, Sequence
 
 import sympy as sp
 
-from .semantic_ir import TensorExpr, IRProvenance, canonical_ir_key, ir_node, to_tensor_expr
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
+from .semantic_ir import IRProvenance, TensorExpr, canonical_ir_key, ir_node, to_tensor_expr
+
 try:  # declarations are optional to keep this module import-cheap and usable alone
     from .declarations import DeclarationRegistry, TensorSymmetryDeclaration
-except Exception:  # pragma: no cover - defensive for partial imports
+except SYMBOLIC_FALLBACK_ERRORS:  # pragma: no cover - defensive for partial imports
     DeclarationRegistry = Any  # type: ignore
     TensorSymmetryDeclaration = Any  # type: ignore
 
@@ -151,11 +154,13 @@ class YoungProjector:
         gens: list[SlotPermutationRule] = []
         for row in self.rows:
             for a, b in zip(row, row[1:]):
-                perm = list(range(rank)); perm[a], perm[b] = perm[b], perm[a]
+                perm = list(range(rank))
+                perm[a], perm[b] = perm[b], perm[a]
                 gens.append(SlotPermutationRule(tuple(perm), 1, "young_row"))
         for col in self.columns:
             for a, b in zip(col, col[1:]):
-                perm = list(range(rank)); perm[a], perm[b] = perm[b], perm[a]
+                perm = list(range(rank))
+                perm[a], perm[b] = perm[b], perm[a]
                 gens.append(SlotPermutationRule(tuple(perm), -1, "young_column"))
         return tuple(gens)
 
@@ -167,7 +172,8 @@ class YoungProjector:
             gens: list[SlotPermutationRule] = []
             for group in groups:
                 for a, b in zip(group, group[1:]):
-                    perm = list(range(rank)); perm[a], perm[b] = perm[b], perm[a]
+                    perm = list(range(rank))
+                    perm[a], perm[b] = perm[b], perm[a]
                     gens.append(SlotPermutationRule(tuple(perm), sign_for_swap))
             return SlotSymmetryGroup(rank, tuple(gens)).orbit()
 
@@ -181,7 +187,12 @@ class YoungProjector:
                 perm = tuple(row.permutation[col.permutation[i]] for i in range(rank))
                 md = dict(tensor.metadata)
                 md["indices"] = tuple(indices[i] for i in perm)
-                terms.append((col.sign * row.sign, TensorExpr(tensor.kind, tensor.payload, tensor.children, md, tensor.provenance)))
+                terms.append(
+                    (
+                        col.sign * row.sign,
+                        TensorExpr(tensor.kind, tensor.payload, tensor.children, md, tensor.provenance),
+                    )
+                )
         return tuple(terms)
 
 
@@ -234,7 +245,14 @@ class LinearIdentityRule:
         return have == want
 
     def apply(self, ir: TensorExpr) -> TensorExpr:
-        return self.replacement.with_provenance(ir.provenance.append(self.name, source="linear_identity", before_key=canonical_ir_key(ir), after_key=canonical_ir_key(self.replacement)))
+        return self.replacement.with_provenance(
+            ir.provenance.append(
+                self.name,
+                source="linear_identity",
+                before_key=canonical_ir_key(ir),
+                after_key=canonical_ir_key(self.replacement),
+            )
+        )
 
 
 @dataclass(frozen=True)
@@ -261,6 +279,7 @@ class IdentityRule:
             return ir_node("zero", provenance={"origin": "identity_rule", "rule": self.name})
         return ir
 
+
 def _registry_dimension(registry: DeclarationRegistry | None) -> int | None:
     if registry is None:
         return None
@@ -269,7 +288,14 @@ def _registry_dimension(registry: DeclarationRegistry | None) -> int | None:
     return None
 
 
-def _with_step(steps: list[CanonicalizationStep], before: TensorExpr, after: TensorExpr, rule: str, detail: str = "", **metadata: Any) -> None:
+def _with_step(
+    steps: list[CanonicalizationStep],
+    before: TensorExpr,
+    after: TensorExpr,
+    rule: str,
+    detail: str = "",
+    **metadata: Any,
+) -> None:
     before_key = canonical_ir_key(before)
     after_key = canonical_ir_key(after)
     if before_key != after_key:
@@ -313,13 +339,17 @@ def _walk(ir: TensorExpr):
         yield from _walk(ch)
 
 
-def _collect_index_occurrences(ir: TensorExpr, registry: DeclarationRegistry | None) -> dict[str, list[tuple[str | None, str | None, str]]]:
+def _collect_index_occurrences(
+    ir: TensorExpr, registry: DeclarationRegistry | None
+) -> dict[str, list[tuple[str | None, str | None, str]]]:
     occurrences: dict[str, list[tuple[str | None, str | None, str]]] = defaultdict(list)
     for node in _walk(ir):
         indices = node.metadata.get("indices", ())
         tensor_name = node.metadata.get("tensor_name", node.payload if node.kind == "indexed_tensor" else None)
         decl = _tensor_decl(registry, str(tensor_name)) if tensor_name is not None else None
-        variance_spec = tuple(str(v) for v in getattr(decl, "variance", ())) or tuple(node.metadata.get("variance_spec", ""))
+        variance_spec = tuple(str(v) for v in getattr(decl, "variance", ())) or tuple(
+            node.metadata.get("variance_spec", "")
+        )
         for pos, idx in enumerate(indices):
             name = _index_name(idx)
             family, bundle = _index_family_bundle(name, registry)
@@ -342,7 +372,13 @@ def _rename_dummies(ir: TensorExpr, registry: DeclarationRegistry | None) -> Ten
     # Sums contain repeated free-index labels across addends; those are not dummy
     # contractions.  Rename independently inside each additive branch.
     if ir.kind in {"add", "indexed_expr:add", "curvature_linear_combo"}:
-        return TensorExpr(ir.kind, ir.payload, tuple(_rename_dummies(ch, registry) for ch in ir.children), dict(ir.metadata), ir.provenance)
+        return TensorExpr(
+            ir.kind,
+            ir.payload,
+            tuple(_rename_dummies(ch, registry) for ch in ir.children),
+            dict(ir.metadata),
+            ir.provenance,
+        )
     occurrences = _collect_index_occurrences(ir, registry)
     dummy_names = []
     for name, occ in occurrences.items():
@@ -368,7 +404,9 @@ def _rename_dummies(ir: TensorExpr, registry: DeclarationRegistry | None) -> Ten
         children = tuple(rec(ch) for ch in node.children)
         md = dict(node.metadata)
         if "indices" in md:
-            md["indices"] = tuple(_rename_index_value(idx, rename.get(_index_name(idx), _index_name(idx))) for idx in md["indices"])
+            md["indices"] = tuple(
+                _rename_index_value(idx, rename.get(_index_name(idx), _index_name(idx))) for idx in md["indices"]
+            )
         if "index" in md and _index_name(md["index"]) in rename:
             md["index"] = _rename_index_value(md["index"], rename[_index_name(md["index"])])
         if "left_index" in md and _index_name(md["left_index"]) in rename:
@@ -380,7 +418,9 @@ def _rename_dummies(ir: TensorExpr, registry: DeclarationRegistry | None) -> Ten
     return rec(ir)
 
 
-def _slot_rules_for_tensor(registry: DeclarationRegistry | None, tensor_name: str, young_rules: Sequence[YoungSymmetryRule]) -> tuple[tuple[str, tuple[int, ...]], ...]:
+def _slot_rules_for_tensor(
+    registry: DeclarationRegistry | None, tensor_name: str, young_rules: Sequence[YoungSymmetryRule]
+) -> tuple[tuple[str, tuple[int, ...]], ...]:
     rules: list[tuple[str, tuple[int, ...]]] = []
     decl = _tensor_decl(registry, tensor_name)
     if decl is not None:
@@ -398,7 +438,9 @@ def _swap_generator(rank: int, a: int, b: int, sign: int, source: str) -> SlotPe
     return SlotPermutationRule(tuple(perm), sign, source)
 
 
-def _slot_group_for_tensor(registry: DeclarationRegistry | None, tensor_name: str, rank: int, young_rules: Sequence[YoungSymmetryRule]) -> SlotSymmetryGroup:
+def _slot_group_for_tensor(
+    registry: DeclarationRegistry | None, tensor_name: str, rank: int, young_rules: Sequence[YoungSymmetryRule]
+) -> SlotSymmetryGroup:
     generators: list[SlotPermutationRule] = []
     for kind, slots in _slot_rules_for_tensor(registry, tensor_name, young_rules):
         slots = tuple(slots)
@@ -420,7 +462,9 @@ def _slot_group_for_tensor(registry: DeclarationRegistry | None, tensor_name: st
     return SlotSymmetryGroup(rank, tuple(generators))
 
 
-def _canonicalize_slot_symmetries(ir: TensorExpr, registry: DeclarationRegistry | None, young_rules: Sequence[YoungSymmetryRule]) -> TensorExpr:
+def _canonicalize_slot_symmetries(
+    ir: TensorExpr, registry: DeclarationRegistry | None, young_rules: Sequence[YoungSymmetryRule]
+) -> TensorExpr:
     children = tuple(_canonicalize_slot_symmetries(ch, registry, young_rules) for ch in ir.children)
     md = dict(ir.metadata)
     if ir.kind == "indexed_tensor" and "indices" in md:
@@ -448,8 +492,10 @@ def _normalize_metric_delta_epsilon(ir: TensorExpr, registry: DeclarationRegistr
     factors = list(children)
     if not factors:
         return node
+
     def tensor_name(f: TensorExpr) -> str | None:
         return str(f.metadata.get("tensor_name", f.payload)) if f.kind == "indexed_tensor" else None
+
     changed = True
     while changed:
         changed = False
@@ -464,8 +510,11 @@ def _normalize_metric_delta_epsilon(ir: TensorExpr, registry: DeclarationRegistr
                     continue
                 indices = tuple(right.metadata.get("indices", ()))
                 if any(_index_name(idx) == b_name for idx in indices):
-                    new_indices = tuple(_rename_index_value(idx, a_name) if _index_name(idx) == b_name else idx for idx in indices)
-                    md = dict(right.metadata); md["indices"] = new_indices
+                    new_indices = tuple(
+                        _rename_index_value(idx, a_name) if _index_name(idx) == b_name else idx for idx in indices
+                    )
+                    md = dict(right.metadata)
+                    md["indices"] = new_indices
                     factors[j] = TensorExpr(right.kind, right.payload, right.children, md, right.provenance)
                     factors.pop(i)
                     changed = True
@@ -473,26 +522,47 @@ def _normalize_metric_delta_epsilon(ir: TensorExpr, registry: DeclarationRegistr
             if changed:
                 break
     # canonical factor order after contractions
-    return TensorExpr(node.kind, node.payload, tuple(sorted(factors, key=lambda f: repr(canonical_ir_key(f)))), dict(node.metadata), node.provenance)
+    return TensorExpr(
+        node.kind,
+        node.payload,
+        tuple(sorted(factors, key=lambda f: repr(canonical_ir_key(f)))),
+        dict(node.metadata),
+        node.provenance,
+    )
 
 
 def _normalize_products_and_sums(ir: TensorExpr) -> TensorExpr:
     children = tuple(_normalize_products_and_sums(ch) for ch in ir.children)
     md = dict(ir.metadata)
-    if ir.kind in {"add", "mul", "indexed_expr:add", "indexed_expr:mul", "indexed_expr:tensor_product", "contract", "wedge"}:
+    if ir.kind in {
+        "add",
+        "mul",
+        "indexed_expr:add",
+        "indexed_expr:mul",
+        "indexed_expr:tensor_product",
+        "contract",
+        "wedge",
+    }:
         flat: list[TensorExpr] = []
         for ch in children:
             if ch.kind == ir.kind:
                 flat.extend(ch.children)
             else:
                 flat.append(ch)
-        if any(ch.kind == "zero" for ch in flat) and ir.kind in {"mul", "indexed_expr:mul", "indexed_expr:tensor_product", "contract"}:
+        if any(ch.kind == "zero" for ch in flat) and ir.kind in {
+            "mul",
+            "indexed_expr:mul",
+            "indexed_expr:tensor_product",
+            "contract",
+        }:
             return ir_node("zero")
         if ir.kind in {"add", "indexed_expr:add"}:
             flat = [ch for ch in flat if ch.kind != "zero"]
             if not flat:
                 return ir_node("zero")
-        return TensorExpr(ir.kind, ir.payload, tuple(sorted(flat, key=lambda f: repr(canonical_ir_key(f)))), md, ir.provenance)
+        return TensorExpr(
+            ir.kind, ir.payload, tuple(sorted(flat, key=lambda f: repr(canonical_ir_key(f)))), md, ir.provenance
+        )
     return TensorExpr(ir.kind, ir.payload, children, md, ir.provenance)
 
 
@@ -512,12 +582,15 @@ def _normalize_covariant_derivatives(ir: TensorExpr, registry: DeclarationRegist
         return node
     # Sort commuting derivatives.  If the registry has a matching commutation rule, retain a diagnostic marker
     # because the actual curvature commutator expansion belongs to a rewrite family, not this ordering pass.
-    outer_md = dict(node.metadata); inner_md = dict(inner.metadata)
+    outer_md = dict(node.metadata)
+    inner_md = dict(inner.metadata)
     outer_md["index"], inner_md["index"] = right, left
     swapped_inner = TensorExpr(inner.kind, inner.payload, inner.children, inner_md, inner.provenance)
     swapped = TensorExpr(node.kind, node.payload, (swapped_inner,), outer_md, node.provenance)
     if registry is not None and registry.commutation_rules:
-        swapped = swapped.with_metadata(commutation_ordered=True, commutation_rule=next(iter(registry.commutation_rules)))
+        swapped = swapped.with_metadata(
+            commutation_ordered=True, commutation_rule=next(iter(registry.commutation_rules))
+        )
     return swapped
 
 
@@ -531,7 +604,9 @@ def _identity_rules_default(registry: DeclarationRegistry | None) -> tuple[Ident
     return tuple(rules)
 
 
-def _apply_identity_rules(ir: TensorExpr, registry: DeclarationRegistry | None, rules: Sequence[IdentityRule | LinearIdentityRule]) -> TensorExpr:
+def _apply_identity_rules(
+    ir: TensorExpr, registry: DeclarationRegistry | None, rules: Sequence[IdentityRule | LinearIdentityRule]
+) -> TensorExpr:
     children = tuple(_apply_identity_rules(ch, registry, rules) for ch in ir.children)
     node = TensorExpr(ir.kind, ir.payload, children, dict(ir.metadata), ir.provenance)
     for rule in rules:
@@ -542,11 +617,20 @@ def _apply_identity_rules(ir: TensorExpr, registry: DeclarationRegistry | None, 
         if rule.applicable(node, registry):
             candidate = rule.apply(node, registry)
             if candidate is not node:
-                return candidate.with_provenance(node.provenance.append(rule.name, source="identity_canonicalization", before_key=canonical_ir_key(node), after_key=canonical_ir_key(candidate)))
+                return candidate.with_provenance(
+                    node.provenance.append(
+                        rule.name,
+                        source="identity_canonicalization",
+                        before_key=canonical_ir_key(node),
+                        after_key=canonical_ir_key(candidate),
+                    )
+                )
     return node
 
 
-def _confluence_diagnostics(original: TensorExpr, canonical: TensorExpr, registry: DeclarationRegistry | None) -> tuple[ConfluenceDiagnostic, ...]:
+def _confluence_diagnostics(
+    original: TensorExpr, canonical: TensorExpr, registry: DeclarationRegistry | None
+) -> tuple[ConfluenceDiagnostic, ...]:
     diagnostics: list[ConfluenceDiagnostic] = []
     # Idempotence is the minimum practical confluence check for a canonicalizer.
     second = _normalize_products_and_sums(canonical)
@@ -557,7 +641,11 @@ def _confluence_diagnostics(original: TensorExpr, canonical: TensorExpr, registr
             name = str(node.metadata.get("tensor_name", node.payload))
             rules = _slot_rules_for_tensor(registry, name, ())
             if len(rules) > 1:
-                diagnostics.append(ConfluenceDiagnostic("overlapping_slot_symmetries", "info", tuple(r[0] for r in rules), metadata={"tensor": name}))
+                diagnostics.append(
+                    ConfluenceDiagnostic(
+                        "overlapping_slot_symmetries", "info", tuple(r[0] for r in rules), metadata={"tensor": name}
+                    )
+                )
     return tuple(diagnostics)
 
 
@@ -578,27 +666,49 @@ def canonicalize_tensor_expr(
     for _ in range(policy.max_passes):
         before_pass = current
         if policy.rename_dummies:
-            new = _rename_dummies(current, registry); _with_step(steps, current, new, "dummy_index_renaming", "bundle-aware dummy renaming"); current = new
+            new = _rename_dummies(current, registry)
+            _with_step(steps, current, new, "dummy_index_renaming", "bundle-aware dummy renaming")
+            current = new
         if policy.apply_slot_symmetry:
-            new = _canonicalize_slot_symmetries(current, registry, young_rules); _with_step(steps, current, new, "slot_symmetry", "monoterm/Young slot symmetry"); current = new
+            new = _canonicalize_slot_symmetries(current, registry, young_rules)
+            _with_step(steps, current, new, "slot_symmetry", "monoterm/Young slot symmetry")
+            current = new
         if policy.normalize_metric_delta_epsilon:
-            new = _normalize_metric_delta_epsilon(current, registry); _with_step(steps, current, new, "metric_delta_epsilon", "metric/delta/epsilon contraction normalization"); current = new
+            new = _normalize_metric_delta_epsilon(current, registry)
+            _with_step(steps, current, new, "metric_delta_epsilon", "metric/delta/epsilon contraction normalization")
+            current = new
         if policy.order_covariant_derivatives:
-            new = _normalize_covariant_derivatives(current, registry); _with_step(steps, current, new, "covariant_derivative_ordering", "canonical derivative order"); current = new
+            new = _normalize_covariant_derivatives(current, registry)
+            _with_step(steps, current, new, "covariant_derivative_ordering", "canonical derivative order")
+            current = new
         if policy.apply_identities and all_rules:
-            new = _apply_identity_rules(current, registry, all_rules); _with_step(steps, current, new, "identity_rules", "monoterm/multiterm/dimension identities"); current = new
+            new = _apply_identity_rules(current, registry, all_rules)
+            _with_step(steps, current, new, "identity_rules", "monoterm/multiterm/dimension identities")
+            current = new
         if policy.order_products:
-            new = _normalize_products_and_sums(current); _with_step(steps, current, new, "product_ordering", "canonical product/sum ordering"); current = new
+            new = _normalize_products_and_sums(current)
+            _with_step(steps, current, new, "product_ordering", "canonical product/sum ordering")
+            current = new
         if canonical_ir_key(before_pass) == canonical_ir_key(current):
             break
 
-    provenance = IRProvenance(origin=current.provenance.origin, steps=current.provenance.steps, metadata=dict(current.provenance.metadata))
+    provenance = IRProvenance(
+        origin=current.provenance.origin, steps=current.provenance.steps, metadata=dict(current.provenance.metadata)
+    )
     for step in steps:
-        provenance = provenance.append(step.rule, source="tensor_expr_canonicalization", before_key=step.before_key, after_key=step.after_key, detail=step.detail)
+        provenance = provenance.append(
+            step.rule,
+            source="tensor_expr_canonicalization",
+            before_key=step.before_key,
+            after_key=step.after_key,
+            detail=step.detail,
+        )
     current = current.with_provenance(provenance)
     diagnostics = _confluence_diagnostics(original, current, registry) if policy.check_confluence else ()
     return TensorExprCanonicalizationReport(original, current, canonical_ir_key(current), tuple(steps), diagnostics)
 
 
-def canonical_tensor_expr_key(obj: Any, *, registry: DeclarationRegistry | None = None, **kwargs: Any) -> tuple[Any, ...]:
+def canonical_tensor_expr_key(
+    obj: Any, *, registry: DeclarationRegistry | None = None, **kwargs: Any
+) -> tuple[Any, ...]:
     return canonicalize_tensor_expr(obj, registry=registry, **kwargs).canonical_key

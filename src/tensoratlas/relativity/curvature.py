@@ -13,8 +13,9 @@ from typing import Any, Callable, Iterable
 
 import sympy as sp
 
-from .metrics import MetricModel, inverse_metric, metric_data, simplifier
 from tensoratlas.validation import check_indices
+
+from .metrics import MetricModel, inverse_metric, metric_data, simplifier
 
 
 def christoffel_symbols(
@@ -209,7 +210,9 @@ def ricci_tensor(
     dim = len(coords)
     if riemann is None:
         riemann = riemann_tensor(metric, coords, simplify=simplify)
-    return sp.Matrix(dim, dim, lambda lower, second: clean(sum(riemann[upper][lower][upper][second] for upper in range(dim))))
+    return sp.Matrix(
+        dim, dim, lambda lower, second: clean(sum(riemann[upper][lower][upper][second] for upper in range(dim)))
+    )
 
 
 def scalar_curvature(
@@ -243,7 +246,9 @@ def einstein_tensor(
     if scalar is None:
         scalar = scalar_curvature(metric, coords, ricci=ricci, simplify=simplify)
     dim = len(coords)
-    return sp.Matrix(dim, dim, lambda first, second: clean(ricci[first, second] - sp.Rational(1, 2) * g[first, second] * scalar))
+    return sp.Matrix(
+        dim, dim, lambda first, second: clean(ricci[first, second] - sp.Rational(1, 2) * g[first, second] * scalar)
+    )
 
 
 def metric_component(
@@ -273,6 +278,7 @@ def inverse_metric_component(
     check_indices("inverse metric component", dim, first, second)
     return inverse_metric(metric, g, cached, simplify=simplify)[first, second]
 
+
 class CurvatureComputer:
     """Cached selected-component curvature workflow.
 
@@ -282,7 +288,13 @@ class CurvatureComputer:
     needs several related components without constructing every dense tensor.
     """
 
-    def __init__(self, metric: MetricModel | sp.Matrix, coordinates: Iterable[Any] | None = None, *, simplify: bool | Callable[[Any], Any] = True):
+    def __init__(
+        self,
+        metric: MetricModel | sp.Matrix,
+        coordinates: Iterable[Any] | None = None,
+        *,
+        simplify: bool | Callable[[Any], Any] = True,
+    ):
         self.metric = metric
         self.coordinates_arg = None if coordinates is None else tuple(coordinates)
         self.simplify = simplify
@@ -334,7 +346,9 @@ class CurvatureComputer:
         key = (first, second)
         if key not in self._ricci_cache:
             clean = simplifier(self.simplify)
-            self._ricci_cache[key] = clean(sum(self.riemann(upper, first, upper, second) for upper in range(self.dimension)))
+            self._ricci_cache[key] = clean(
+                sum(self.riemann(upper, first, upper, second) for upper in range(self.dimension))
+            )
         return self._ricci_cache[key]
 
     def scalar(self) -> Any:

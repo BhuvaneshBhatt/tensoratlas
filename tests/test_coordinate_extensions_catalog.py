@@ -1,4 +1,3 @@
-
 import sympy as sp
 
 from tensoratlas import coordinate_chart, coordinate_map, list_charts

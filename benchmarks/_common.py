@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Callable, Any
+from typing import Any, Callable
 
 
-def run_case(name: str, fn: Callable[[], Any], *, repeat: int = 1, warmup: int = 0, metadata: dict[str, Any] | None = None) -> dict[str, Any]:
+def run_case(
+    name: str, fn: Callable[[], Any], *, repeat: int = 1, warmup: int = 0, metadata: dict[str, Any] | None = None
+) -> dict[str, Any]:
     for _ in range(max(warmup, 0)):
         fn()
     start = time.perf_counter()

@@ -5,14 +5,17 @@ maps as symbolic data, records chart-domain and singularity metadata, and can
 produce Jacobian-based component transforms for the existing component tensor
 machinery.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Callable, Mapping, Sequence
 
-from .components import CoordinateSystem, CoordinateTransform
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+from tensoratlas.realizations.components import CoordinateSystem, CoordinateTransform
 from tensoratlas.validation import ValidationReport, invalid_report, valid_report
+
 from .manifolds import Manifold, TensorKernelError
 
 Scalar = Any
@@ -23,7 +26,7 @@ MapBuilder = Callable[[tuple[Scalar, ...], Mapping[str, Scalar]], tuple[Scalar, 
 def _require_sympy():
     try:
         import sympy as sp  # type: ignore
-    except Exception as exc:  # pragma: no cover
+    except SYMBOLIC_FALLBACK_ERRORS as exc:  # pragma: no cover
         raise TensorKernelError("Coordinate catalog operations require SymPy.") from exc
     return sp
 
@@ -113,7 +116,6 @@ class CoordinateMap:
         sp = _require_sympy()
         return tuple(sp.Symbol(name, real=True) for name in self.target.coordinate_names)
 
-
     @property
     def inverse_map_expressions(self) -> tuple[Scalar, ...] | None:
         """Alias for the explicit inverse coordinate expressions, when present."""
@@ -182,7 +184,7 @@ class CoordinateMap:
             return tuple(tuple(sp.cancel(matrix[i, j]) for j in range(matrix.cols)) for i in range(matrix.rows))
         try:
             inv = sp.Matrix(self.jacobian()).inv()
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             return None
         return tuple(tuple(sp.cancel(inv[i, j]) for j in range(inv.cols)) for i in range(inv.rows))
 
@@ -192,14 +194,14 @@ class CoordinateMap:
         if det.has(sp.atan2) or det.has(sp.Abs):
             try:
                 return sp.factor(det)
-            except Exception:
+            except SYMBOLIC_FALLBACK_ERRORS:
                 return det
         try:
             factored = sp.factor(det)
             if hasattr(factored, "count_ops") and factored.count_ops() <= 64:
                 return sp.factor(sp.trigsimp(factored))
             return factored
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             return det
 
     def is_locally_invertible_condition(self) -> Scalar:
@@ -244,7 +246,9 @@ class StandardCoordinateEntry:
     metric_builder: MetricBuilder
     to_cartesian_builder: MapBuilder | None = None
     from_cartesian_builder: MapBuilder | None = None
-    singularity_builder: Callable[[tuple[Scalar, ...], Mapping[str, Scalar]], tuple[CoordinateSingularity, ...]] | None = None
+    singularity_builder: (
+        Callable[[tuple[Scalar, ...], Mapping[str, Scalar]], tuple[CoordinateSingularity, ...]] | None
+    ) = None
     parameters: Mapping[str, Scalar] = field(default_factory=dict, compare=False, hash=False)
     description: str = ""
 
@@ -264,14 +268,18 @@ class StandardCoordinateEntry:
         sp = _require_sympy()
         return tuple(sp.Symbol(name, real=True) for name in self.coordinate_names)
 
-    def metric(self, coordinates: Sequence[Scalar] | None = None, parameters: Mapping[str, Scalar] | None = None) -> Any:
+    def metric(
+        self, coordinates: Sequence[Scalar] | None = None, parameters: Mapping[str, Scalar] | None = None
+    ) -> Any:
         coords = tuple(coordinates) if coordinates is not None else self.symbols()
         params = dict(self.parameters)
         if parameters:
             params.update(parameters)
         return self.metric_builder(coords, params)
 
-    def singularities(self, coordinates: Sequence[Scalar] | None = None, parameters: Mapping[str, Scalar] | None = None) -> tuple[CoordinateSingularity, ...]:
+    def singularities(
+        self, coordinates: Sequence[Scalar] | None = None, parameters: Mapping[str, Scalar] | None = None
+    ) -> tuple[CoordinateSingularity, ...]:
         coords = tuple(coordinates) if coordinates is not None else self.symbols()
         params = dict(self.parameters)
         if parameters:
@@ -280,7 +288,9 @@ class StandardCoordinateEntry:
             return tuple()
         return self.singularity_builder(coords, params)
 
-    def map_to_cartesian(self, cartesian: CoordinateSystem | None = None, *, manifold: Manifold | None = None) -> CoordinateMap:
+    def map_to_cartesian(
+        self, cartesian: CoordinateSystem | None = None, *, manifold: Manifold | None = None
+    ) -> CoordinateMap:
         if self.to_cartesian_builder is None:
             raise TensorKernelError(f"{self.name} has no catalogued Cartesian map.")
         source = self.coordinate_system(manifold)
@@ -288,9 +298,18 @@ class StandardCoordinateEntry:
         forward = self.to_cartesian_builder(self.symbols(), self.parameters)
         inverse = None
         if self.from_cartesian_builder is not None:
-            target_symbols = target.coordinate_symbols or tuple(_require_sympy().Symbol(name, real=True) for name in target.coordinate_names)
+            target_symbols = target.coordinate_symbols or tuple(
+                _require_sympy().Symbol(name, real=True) for name in target.coordinate_names
+            )
             inverse = self.from_cartesian_builder(target_symbols, self.parameters)
-        return CoordinateMap(source, target, forward, inverse=inverse, singularities=self.singularities(), name=f"{self.name}_to_cartesian")
+        return CoordinateMap(
+            source,
+            target,
+            forward,
+            inverse=inverse,
+            singularities=self.singularities(),
+            name=f"{self.name}_to_cartesian",
+        )
 
 
 def _diag(*entries: Scalar):
@@ -312,7 +331,9 @@ def _domain_real(names: Sequence[str]) -> dict[str, CoordinateDomain]:
 
 def _angle_domain(*, lower=None, upper=None) -> CoordinateDomain:
     sp = _require_sympy()
-    return CoordinateDomain("open_interval", sp.Integer(0) if lower is None else lower, 2 * sp.pi if upper is None else upper, periodic=True)
+    return CoordinateDomain(
+        "open_interval", sp.Integer(0) if lower is None else lower, 2 * sp.pi if upper is None else upper, periodic=True
+    )
 
 
 def _positive_domain() -> CoordinateDomain:
@@ -332,14 +353,20 @@ def standard_coordinate_catalog() -> dict[str, StandardCoordinateEntry]:
     for dim in (2, 3, 4):
         names = tuple("xyzw"[:dim]) if dim <= 4 else tuple(f"x{i}" for i in range(dim))
         catalog[f"cartesian{dim}"] = StandardCoordinateEntry(
-            f"cartesian{dim}", dim, names, _domain_real(names), _cartesian_metric,
+            f"cartesian{dim}",
+            dim,
+            names,
+            _domain_real(names),
+            _cartesian_metric,
             to_cartesian_builder=lambda coords, params: tuple(coords),
             from_cartesian_builder=lambda coords, params: tuple(coords),
             description=f"{dim}-dimensional Cartesian coordinates",
         )
 
     catalog["polar"] = StandardCoordinateEntry(
-        "polar", 2, ("r", "theta"),
+        "polar",
+        2,
+        ("r", "theta"),
         {"r": _positive_domain(), "theta": _angle_domain(lower=-sp.pi, upper=sp.pi)},
         lambda c, p: _diag(1, c[0] ** 2),
         to_cartesian_builder=lambda c, p: (c[0] * sp.cos(c[1]), c[0] * sp.sin(c[1])),
@@ -348,8 +375,14 @@ def standard_coordinate_catalog() -> dict[str, StandardCoordinateEntry]:
         description="Plane polar coordinates",
     )
     catalog["cylindrical"] = StandardCoordinateEntry(
-        "cylindrical", 3, ("rho", "phi", "z"),
-        {"rho": _positive_domain(), "phi": _angle_domain(lower=-sp.pi, upper=sp.pi), "z": CoordinateDomain("real_line")},
+        "cylindrical",
+        3,
+        ("rho", "phi", "z"),
+        {
+            "rho": _positive_domain(),
+            "phi": _angle_domain(lower=-sp.pi, upper=sp.pi),
+            "z": CoordinateDomain("real_line"),
+        },
         lambda c, p: _diag(1, c[0] ** 2, 1),
         to_cartesian_builder=lambda c, p: (c[0] * sp.cos(c[1]), c[0] * sp.sin(c[1]), c[2]),
         from_cartesian_builder=lambda c, p: (sp.sqrt(c[0] ** 2 + c[1] ** 2), sp.atan2(c[1], c[0]), c[2]),
@@ -357,20 +390,35 @@ def standard_coordinate_catalog() -> dict[str, StandardCoordinateEntry]:
         description="Cylindrical coordinates in Euclidean 3-space",
     )
     catalog["spherical"] = StandardCoordinateEntry(
-        "spherical", 3, ("r", "theta", "phi"),
-        {"r": _positive_domain(), "theta": CoordinateDomain("open_interval", 0, sp.pi), "phi": _angle_domain(lower=-sp.pi, upper=sp.pi)},
+        "spherical",
+        3,
+        ("r", "theta", "phi"),
+        {
+            "r": _positive_domain(),
+            "theta": CoordinateDomain("open_interval", 0, sp.pi),
+            "phi": _angle_domain(lower=-sp.pi, upper=sp.pi),
+        },
         lambda c, p: _diag(1, c[0] ** 2, c[0] ** 2 * sp.sin(c[1]) ** 2),
-        to_cartesian_builder=lambda c, p: (c[0] * sp.sin(c[1]) * sp.cos(c[2]), c[0] * sp.sin(c[1]) * sp.sin(c[2]), c[0] * sp.cos(c[1])),
+        to_cartesian_builder=lambda c, p: (
+            c[0] * sp.sin(c[1]) * sp.cos(c[2]),
+            c[0] * sp.sin(c[1]) * sp.sin(c[2]),
+            c[0] * sp.cos(c[1]),
+        ),
         from_cartesian_builder=lambda c, p: (
             sp.sqrt(c[0] ** 2 + c[1] ** 2 + c[2] ** 2),
             sp.acos(c[2] / sp.sqrt(c[0] ** 2 + c[1] ** 2 + c[2] ** 2)),
             sp.atan2(c[1], c[0]),
         ),
-        singularity_builder=lambda c, p: (CoordinateSingularity(c[0], "origin r=0"), CoordinateSingularity(sp.sin(c[1]), "polar axis sin(theta)=0")),
+        singularity_builder=lambda c, p: (
+            CoordinateSingularity(c[0], "origin r=0"),
+            CoordinateSingularity(sp.sin(c[1]), "polar axis sin(theta)=0"),
+        ),
         description="Spherical coordinates in Euclidean 3-space",
     )
     catalog["parabolic_cylindrical"] = StandardCoordinateEntry(
-        "parabolic_cylindrical", 3, ("u", "v", "z"),
+        "parabolic_cylindrical",
+        3,
+        ("u", "v", "z"),
         {"u": CoordinateDomain("real_line"), "v": CoordinateDomain("real_line"), "z": CoordinateDomain("real_line")},
         lambda c, p: _diag(c[0] ** 2 + c[1] ** 2, c[0] ** 2 + c[1] ** 2, 1),
         to_cartesian_builder=lambda c, p: ((c[0] ** 2 - c[1] ** 2) / 2, c[0] * c[1], c[2]),
@@ -383,7 +431,9 @@ def standard_coordinate_catalog() -> dict[str, StandardCoordinateEntry]:
         description="Parabolic cylindrical coordinates",
     )
     catalog["parabolic"] = StandardCoordinateEntry(
-        "parabolic", 2, ("sigma", "tau"),
+        "parabolic",
+        2,
+        ("sigma", "tau"),
         {"sigma": CoordinateDomain("real_line"), "tau": CoordinateDomain("real_line")},
         lambda c, p: _diag(c[0] ** 2 + c[1] ** 2, c[0] ** 2 + c[1] ** 2),
         to_cartesian_builder=lambda c, p: ((c[0] ** 2 - c[1] ** 2) / 2, c[0] * c[1]),
@@ -395,17 +445,39 @@ def standard_coordinate_catalog() -> dict[str, StandardCoordinateEntry]:
         description="Plane parabolic coordinates",
     )
     catalog["elliptic_cylindrical"] = StandardCoordinateEntry(
-        "elliptic_cylindrical", 3, ("mu", "nu", "z"),
-        {"mu": CoordinateDomain("open_interval", 0, None), "nu": _angle_domain(lower=-sp.pi, upper=sp.pi), "z": CoordinateDomain("real_line")},
-        lambda c, p: _diag(p.get("a", a) ** 2 * (sp.sinh(c[0]) ** 2 + sp.sin(c[1]) ** 2), p.get("a", a) ** 2 * (sp.sinh(c[0]) ** 2 + sp.sin(c[1]) ** 2), 1),
-        to_cartesian_builder=lambda c, p: (p.get("a", a) * sp.cosh(c[0]) * sp.cos(c[1]), p.get("a", a) * sp.sinh(c[0]) * sp.sin(c[1]), c[2]),
+        "elliptic_cylindrical",
+        3,
+        ("mu", "nu", "z"),
+        {
+            "mu": CoordinateDomain("open_interval", 0, None),
+            "nu": _angle_domain(lower=-sp.pi, upper=sp.pi),
+            "z": CoordinateDomain("real_line"),
+        },
+        lambda c, p: _diag(
+            p.get("a", a) ** 2 * (sp.sinh(c[0]) ** 2 + sp.sin(c[1]) ** 2),
+            p.get("a", a) ** 2 * (sp.sinh(c[0]) ** 2 + sp.sin(c[1]) ** 2),
+            1,
+        ),
+        to_cartesian_builder=lambda c, p: (
+            p.get("a", a) * sp.cosh(c[0]) * sp.cos(c[1]),
+            p.get("a", a) * sp.sinh(c[0]) * sp.sin(c[1]),
+            c[2],
+        ),
         parameters={"a": a},
-        singularity_builder=lambda c, p: (CoordinateSingularity(sp.sinh(c[0]) ** 2 + sp.sin(c[1]) ** 2, "elliptic coordinate focal set"),),
+        singularity_builder=lambda c, p: (
+            CoordinateSingularity(sp.sinh(c[0]) ** 2 + sp.sin(c[1]) ** 2, "elliptic coordinate focal set"),
+        ),
         description="Elliptic cylindrical coordinates",
     )
     catalog["prolate_spheroidal"] = StandardCoordinateEntry(
-        "prolate_spheroidal", 3, ("mu", "nu", "phi"),
-        {"mu": CoordinateDomain("open_interval", 0, None), "nu": CoordinateDomain("open_interval", 0, sp.pi), "phi": _angle_domain(lower=-sp.pi, upper=sp.pi)},
+        "prolate_spheroidal",
+        3,
+        ("mu", "nu", "phi"),
+        {
+            "mu": CoordinateDomain("open_interval", 0, None),
+            "nu": CoordinateDomain("open_interval", 0, sp.pi),
+            "phi": _angle_domain(lower=-sp.pi, upper=sp.pi),
+        },
         lambda c, p: _diag(
             p.get("a", a) ** 2 * (sp.sinh(c[0]) ** 2 + sp.sin(c[1]) ** 2),
             p.get("a", a) ** 2 * (sp.sinh(c[0]) ** 2 + sp.sin(c[1]) ** 2),
@@ -417,12 +489,20 @@ def standard_coordinate_catalog() -> dict[str, StandardCoordinateEntry]:
             p.get("a", a) * sp.cosh(c[0]) * sp.cos(c[1]),
         ),
         parameters={"a": a},
-        singularity_builder=lambda c, p: (CoordinateSingularity(sp.sinh(c[0]) * sp.sin(c[1]), "symmetry axis or focal segment"),),
+        singularity_builder=lambda c, p: (
+            CoordinateSingularity(sp.sinh(c[0]) * sp.sin(c[1]), "symmetry axis or focal segment"),
+        ),
         description="Prolate spheroidal coordinates",
     )
     catalog["oblate_spheroidal"] = StandardCoordinateEntry(
-        "oblate_spheroidal", 3, ("mu", "nu", "phi"),
-        {"mu": CoordinateDomain("open_interval", 0, None), "nu": CoordinateDomain("open_interval", -sp.pi / 2, sp.pi / 2), "phi": _angle_domain(lower=-sp.pi, upper=sp.pi)},
+        "oblate_spheroidal",
+        3,
+        ("mu", "nu", "phi"),
+        {
+            "mu": CoordinateDomain("open_interval", 0, None),
+            "nu": CoordinateDomain("open_interval", -sp.pi / 2, sp.pi / 2),
+            "phi": _angle_domain(lower=-sp.pi, upper=sp.pi),
+        },
         lambda c, p: _diag(
             p.get("a", a) ** 2 * (sp.sinh(c[0]) ** 2 + sp.sin(c[1]) ** 2),
             p.get("a", a) ** 2 * (sp.sinh(c[0]) ** 2 + sp.sin(c[1]) ** 2),
@@ -434,24 +514,38 @@ def standard_coordinate_catalog() -> dict[str, StandardCoordinateEntry]:
             p.get("a", a) * sp.sinh(c[0]) * sp.sin(c[1]),
         ),
         parameters={"a": a},
-        singularity_builder=lambda c, p: (CoordinateSingularity(sp.cosh(c[0]) * sp.cos(c[1]), "symmetry axis or disk branch set"),),
+        singularity_builder=lambda c, p: (
+            CoordinateSingularity(sp.cosh(c[0]) * sp.cos(c[1]), "symmetry axis or disk branch set"),
+        ),
         description="Oblate spheroidal coordinates",
     )
     catalog["bipolar"] = StandardCoordinateEntry(
-        "bipolar", 2, ("sigma", "tau"),
+        "bipolar",
+        2,
+        ("sigma", "tau"),
         {"sigma": _angle_domain(lower=-sp.pi, upper=sp.pi), "tau": CoordinateDomain("real_line")},
-        lambda c, p: _diag((p.get("a", a) / (sp.cosh(c[1]) - sp.cos(c[0]))) ** 2, (p.get("a", a) / (sp.cosh(c[1]) - sp.cos(c[0]))) ** 2),
+        lambda c, p: _diag(
+            (p.get("a", a) / (sp.cosh(c[1]) - sp.cos(c[0]))) ** 2, (p.get("a", a) / (sp.cosh(c[1]) - sp.cos(c[0]))) ** 2
+        ),
         to_cartesian_builder=lambda c, p: (
             p.get("a", a) * sp.sinh(c[1]) / (sp.cosh(c[1]) - sp.cos(c[0])),
             p.get("a", a) * sp.sin(c[0]) / (sp.cosh(c[1]) - sp.cos(c[0])),
         ),
         parameters={"a": a},
-        singularity_builder=lambda c, p: (CoordinateSingularity(sp.cosh(c[1]) - sp.cos(c[0]), "bipolar denominator vanishes"),),
+        singularity_builder=lambda c, p: (
+            CoordinateSingularity(sp.cosh(c[1]) - sp.cos(c[0]), "bipolar denominator vanishes"),
+        ),
         description="Bipolar coordinates",
     )
     catalog["toroidal"] = StandardCoordinateEntry(
-        "toroidal", 3, ("tau", "sigma", "phi"),
-        {"tau": CoordinateDomain("open_interval", 0, None), "sigma": _angle_domain(lower=-sp.pi, upper=sp.pi), "phi": _angle_domain(lower=-sp.pi, upper=sp.pi)},
+        "toroidal",
+        3,
+        ("tau", "sigma", "phi"),
+        {
+            "tau": CoordinateDomain("open_interval", 0, None),
+            "sigma": _angle_domain(lower=-sp.pi, upper=sp.pi),
+            "phi": _angle_domain(lower=-sp.pi, upper=sp.pi),
+        },
         lambda c, p: _diag(
             (p.get("a", a) / (sp.cosh(c[0]) - sp.cos(c[1]))) ** 2,
             (p.get("a", a) / (sp.cosh(c[0]) - sp.cos(c[1]))) ** 2,
@@ -463,12 +557,21 @@ def standard_coordinate_catalog() -> dict[str, StandardCoordinateEntry]:
             p.get("a", a) * sp.sin(c[1]) / (sp.cosh(c[0]) - sp.cos(c[1])),
         ),
         parameters={"a": a},
-        singularity_builder=lambda c, p: (CoordinateSingularity(sp.cosh(c[0]) - sp.cos(c[1]), "toroidal denominator vanishes"), CoordinateSingularity(sp.sinh(c[0]), "symmetry axis")),
+        singularity_builder=lambda c, p: (
+            CoordinateSingularity(sp.cosh(c[0]) - sp.cos(c[1]), "toroidal denominator vanishes"),
+            CoordinateSingularity(sp.sinh(c[0]), "symmetry axis"),
+        ),
         description="Toroidal coordinates",
     )
     catalog["bispherical"] = StandardCoordinateEntry(
-        "bispherical", 3, ("sigma", "tau", "phi"),
-        {"sigma": _angle_domain(lower=-sp.pi, upper=sp.pi), "tau": CoordinateDomain("real_line"), "phi": _angle_domain(lower=-sp.pi, upper=sp.pi)},
+        "bispherical",
+        3,
+        ("sigma", "tau", "phi"),
+        {
+            "sigma": _angle_domain(lower=-sp.pi, upper=sp.pi),
+            "tau": CoordinateDomain("real_line"),
+            "phi": _angle_domain(lower=-sp.pi, upper=sp.pi),
+        },
         lambda c, p: _diag(
             (p.get("a", a) / (sp.cosh(c[1]) - sp.cos(c[0]))) ** 2,
             (p.get("a", a) / (sp.cosh(c[1]) - sp.cos(c[0]))) ** 2,
@@ -480,81 +583,167 @@ def standard_coordinate_catalog() -> dict[str, StandardCoordinateEntry]:
             p.get("a", a) * sp.sinh(c[1]) / (sp.cosh(c[1]) - sp.cos(c[0])),
         ),
         parameters={"a": a},
-        singularity_builder=lambda c, p: (CoordinateSingularity(sp.cosh(c[1]) - sp.cos(c[0]), "bispherical denominator vanishes"), CoordinateSingularity(sp.sin(c[0]), "symmetry axis")),
+        singularity_builder=lambda c, p: (
+            CoordinateSingularity(sp.cosh(c[1]) - sp.cos(c[0]), "bispherical denominator vanishes"),
+            CoordinateSingularity(sp.sin(c[0]), "symmetry axis"),
+        ),
         description="Bispherical coordinates",
     )
     catalog["minkowski_cartesian4"] = StandardCoordinateEntry(
-        "minkowski_cartesian4", 4, ("t", "x", "y", "z"), _domain_real(("t", "x", "y", "z")), _minkowski_metric,
+        "minkowski_cartesian4",
+        4,
+        ("t", "x", "y", "z"),
+        _domain_real(("t", "x", "y", "z")),
+        _minkowski_metric,
         description="Minkowski spacetime in Cartesian inertial coordinates",
     )
     catalog["schwarzschild"] = StandardCoordinateEntry(
-        "schwarzschild", 4, ("t", "r", "theta", "phi"),
-        {"t": CoordinateDomain("real_line"), "r": CoordinateDomain("open_interval", 2 * sp.Symbol("M", positive=True, real=True), None), "theta": CoordinateDomain("open_interval", 0, sp.pi), "phi": _angle_domain(lower=-sp.pi, upper=sp.pi)},
-        lambda c, p: _diag(-(1 - 2 * p.get("M", sp.Symbol("M", positive=True, real=True)) / c[1]), 1 / (1 - 2 * p.get("M", sp.Symbol("M", positive=True, real=True)) / c[1]), c[1] ** 2, c[1] ** 2 * sp.sin(c[2]) ** 2),
+        "schwarzschild",
+        4,
+        ("t", "r", "theta", "phi"),
+        {
+            "t": CoordinateDomain("real_line"),
+            "r": CoordinateDomain("open_interval", 2 * sp.Symbol("M", positive=True, real=True), None),
+            "theta": CoordinateDomain("open_interval", 0, sp.pi),
+            "phi": _angle_domain(lower=-sp.pi, upper=sp.pi),
+        },
+        lambda c, p: _diag(
+            -(1 - 2 * p.get("M", sp.Symbol("M", positive=True, real=True)) / c[1]),
+            1 / (1 - 2 * p.get("M", sp.Symbol("M", positive=True, real=True)) / c[1]),
+            c[1] ** 2,
+            c[1] ** 2 * sp.sin(c[2]) ** 2,
+        ),
         parameters={"M": sp.Symbol("M", positive=True, real=True)},
-        singularity_builder=lambda c, p: (CoordinateSingularity(c[1] - 2 * p.get("M", sp.Symbol("M", positive=True, real=True)), "Schwarzschild horizon in this chart"), CoordinateSingularity(c[1], "curvature singularity"), CoordinateSingularity(sp.sin(c[2]), "polar axis")),
+        singularity_builder=lambda c, p: (
+            CoordinateSingularity(
+                c[1] - 2 * p.get("M", sp.Symbol("M", positive=True, real=True)), "Schwarzschild horizon in this chart"
+            ),
+            CoordinateSingularity(c[1], "curvature singularity"),
+            CoordinateSingularity(sp.sin(c[2]), "polar axis"),
+        ),
         description="Schwarzschild coordinates with signature (-,+,+,+)",
     )
     catalog["flrw_flat"] = StandardCoordinateEntry(
-        "flrw_flat", 4, ("t", "r", "theta", "phi"),
-        {"t": CoordinateDomain("real_line"), "r": CoordinateDomain("open_interval", 0, None), "theta": CoordinateDomain("open_interval", 0, sp.pi), "phi": _angle_domain(lower=-sp.pi, upper=sp.pi)},
-        lambda c, p: _diag(-1, sp.Function("a")(c[0]) ** 2, sp.Function("a")(c[0]) ** 2 * c[1] ** 2, sp.Function("a")(c[0]) ** 2 * c[1] ** 2 * sp.sin(c[2]) ** 2),
-        singularity_builder=lambda c, p: (CoordinateSingularity(c[1], "spherical origin"), CoordinateSingularity(sp.sin(c[2]), "polar axis")),
+        "flrw_flat",
+        4,
+        ("t", "r", "theta", "phi"),
+        {
+            "t": CoordinateDomain("real_line"),
+            "r": CoordinateDomain("open_interval", 0, None),
+            "theta": CoordinateDomain("open_interval", 0, sp.pi),
+            "phi": _angle_domain(lower=-sp.pi, upper=sp.pi),
+        },
+        lambda c, p: _diag(
+            -1,
+            sp.Function("a")(c[0]) ** 2,
+            sp.Function("a")(c[0]) ** 2 * c[1] ** 2,
+            sp.Function("a")(c[0]) ** 2 * c[1] ** 2 * sp.sin(c[2]) ** 2,
+        ),
+        singularity_builder=lambda c, p: (
+            CoordinateSingularity(c[1], "spherical origin"),
+            CoordinateSingularity(sp.sin(c[2]), "polar axis"),
+        ),
         description="Spatially flat FLRW coordinates with signature (-,+,+,+)",
     )
     catalog["rindler2"] = StandardCoordinateEntry(
-        "rindler2", 2, ("eta", "rho"),
+        "rindler2",
+        2,
+        ("eta", "rho"),
         {"eta": CoordinateDomain("real_line"), "rho": _positive_domain()},
-        lambda c, p: _diag(-c[1] ** 2, 1),
+        lambda c, p: _diag(-(c[1] ** 2), 1),
         to_cartesian_builder=lambda c, p: (c[1] * sp.sinh(c[0]), c[1] * sp.cosh(c[0])),
         from_cartesian_builder=lambda c, p: (sp.atanh(c[0] / c[1]), sp.sqrt(c[1] ** 2 - c[0] ** 2)),
         singularity_builder=lambda c, p: (CoordinateSingularity(c[1], "Rindler horizon rho=0"),),
         description="Two-dimensional Rindler coordinates on a wedge of Minkowski space",
     )
     catalog["hyperbolic2_upper_half_plane"] = StandardCoordinateEntry(
-        "hyperbolic2_upper_half_plane", 2, ("x", "y"),
+        "hyperbolic2_upper_half_plane",
+        2,
+        ("x", "y"),
         {"x": CoordinateDomain("real_line"), "y": _positive_domain()},
         lambda c, p: _diag(1 / c[1] ** 2, 1 / c[1] ** 2),
         singularity_builder=lambda c, p: (CoordinateSingularity(c[1], "conformal boundary y=0"),),
         description="Hyperbolic plane in upper-half-plane coordinates",
     )
     catalog["hyperbolic3_upper_half_space"] = StandardCoordinateEntry(
-        "hyperbolic3_upper_half_space", 3, ("x", "y", "z"),
+        "hyperbolic3_upper_half_space",
+        3,
+        ("x", "y", "z"),
         {"x": CoordinateDomain("real_line"), "y": CoordinateDomain("real_line"), "z": _positive_domain()},
         lambda c, p: _diag(1 / c[2] ** 2, 1 / c[2] ** 2, 1 / c[2] ** 2),
         singularity_builder=lambda c, p: (CoordinateSingularity(c[2], "conformal boundary z=0"),),
         description="Hyperbolic 3-space in upper-half-space coordinates",
     )
     catalog["isotropic_schwarzschild"] = StandardCoordinateEntry(
-        "isotropic_schwarzschild", 4, ("t", "rho", "theta", "phi"),
-        {"t": CoordinateDomain("real_line"), "rho": CoordinateDomain("open_interval", sp.Symbol("M", positive=True, real=True) / 2, None), "theta": CoordinateDomain("open_interval", 0, sp.pi), "phi": _angle_domain(lower=-sp.pi, upper=sp.pi)},
+        "isotropic_schwarzschild",
+        4,
+        ("t", "rho", "theta", "phi"),
+        {
+            "t": CoordinateDomain("real_line"),
+            "rho": CoordinateDomain("open_interval", sp.Symbol("M", positive=True, real=True) / 2, None),
+            "theta": CoordinateDomain("open_interval", 0, sp.pi),
+            "phi": _angle_domain(lower=-sp.pi, upper=sp.pi),
+        },
         lambda c, p: _diag(
-            -((1 - p.get("M", sp.Symbol("M", positive=True, real=True)) / (2 * c[1])) / (1 + p.get("M", sp.Symbol("M", positive=True, real=True)) / (2 * c[1]))) ** 2,
+            -(
+                (
+                    (1 - p.get("M", sp.Symbol("M", positive=True, real=True)) / (2 * c[1]))
+                    / (1 + p.get("M", sp.Symbol("M", positive=True, real=True)) / (2 * c[1]))
+                )
+                ** 2
+            ),
             (1 + p.get("M", sp.Symbol("M", positive=True, real=True)) / (2 * c[1])) ** 4,
             (1 + p.get("M", sp.Symbol("M", positive=True, real=True)) / (2 * c[1])) ** 4 * c[1] ** 2,
-            (1 + p.get("M", sp.Symbol("M", positive=True, real=True)) / (2 * c[1])) ** 4 * c[1] ** 2 * sp.sin(c[2]) ** 2,
+            (1 + p.get("M", sp.Symbol("M", positive=True, real=True)) / (2 * c[1])) ** 4
+            * c[1] ** 2
+            * sp.sin(c[2]) ** 2,
         ),
         parameters={"M": sp.Symbol("M", positive=True, real=True)},
-        singularity_builder=lambda c, p: (CoordinateSingularity(c[1] - p.get("M", sp.Symbol("M", positive=True, real=True)) / 2, "Schwarzschild horizon in isotropic radius"), CoordinateSingularity(sp.sin(c[2]), "polar axis")),
+        singularity_builder=lambda c, p: (
+            CoordinateSingularity(
+                c[1] - p.get("M", sp.Symbol("M", positive=True, real=True)) / 2,
+                "Schwarzschild horizon in isotropic radius",
+            ),
+            CoordinateSingularity(sp.sin(c[2]), "polar axis"),
+        ),
         description="Schwarzschild metric in isotropic spatial coordinates",
     )
     catalog["eddington_finkelstein_ingoing"] = StandardCoordinateEntry(
-        "eddington_finkelstein_ingoing", 4, ("v", "r", "theta", "phi"),
-        {"v": CoordinateDomain("real_line"), "r": _positive_domain(), "theta": CoordinateDomain("open_interval", 0, sp.pi), "phi": _angle_domain(lower=-sp.pi, upper=sp.pi)},
-        lambda c, p: sp.Matrix([
-            [-(1 - 2 * p.get("M", sp.Symbol("M", positive=True, real=True)) / c[1]), 1, 0, 0],
-            [1, 0, 0, 0],
-            [0, 0, c[1] ** 2, 0],
-            [0, 0, 0, c[1] ** 2 * sp.sin(c[2]) ** 2],
-        ]),
+        "eddington_finkelstein_ingoing",
+        4,
+        ("v", "r", "theta", "phi"),
+        {
+            "v": CoordinateDomain("real_line"),
+            "r": _positive_domain(),
+            "theta": CoordinateDomain("open_interval", 0, sp.pi),
+            "phi": _angle_domain(lower=-sp.pi, upper=sp.pi),
+        },
+        lambda c, p: sp.Matrix(
+            [
+                [-(1 - 2 * p.get("M", sp.Symbol("M", positive=True, real=True)) / c[1]), 1, 0, 0],
+                [1, 0, 0, 0],
+                [0, 0, c[1] ** 2, 0],
+                [0, 0, 0, c[1] ** 2 * sp.sin(c[2]) ** 2],
+            ]
+        ),
         parameters={"M": sp.Symbol("M", positive=True, real=True)},
-        singularity_builder=lambda c, p: (CoordinateSingularity(c[1], "curvature singularity"), CoordinateSingularity(sp.sin(c[2]), "polar axis")),
+        singularity_builder=lambda c, p: (
+            CoordinateSingularity(c[1], "curvature singularity"),
+            CoordinateSingularity(sp.sin(c[2]), "polar axis"),
+        ),
         description="Ingoing Eddington-Finkelstein coordinates",
     )
     catalog["de_sitter_flat"] = StandardCoordinateEntry(
-        "de_sitter_flat", 4, ("t", "x", "y", "z"),
+        "de_sitter_flat",
+        4,
+        ("t", "x", "y", "z"),
         _domain_real(("t", "x", "y", "z")),
-        lambda c, p: _diag(-1, sp.exp(2 * p.get("H", sp.Symbol("H", positive=True, real=True)) * c[0]), sp.exp(2 * p.get("H", sp.Symbol("H", positive=True, real=True)) * c[0]), sp.exp(2 * p.get("H", sp.Symbol("H", positive=True, real=True)) * c[0])),
+        lambda c, p: _diag(
+            -1,
+            sp.exp(2 * p.get("H", sp.Symbol("H", positive=True, real=True)) * c[0]),
+            sp.exp(2 * p.get("H", sp.Symbol("H", positive=True, real=True)) * c[0]),
+            sp.exp(2 * p.get("H", sp.Symbol("H", positive=True, real=True)) * c[0]),
+        ),
         parameters={"H": sp.Symbol("H", positive=True, real=True)},
         description="Flat slicing of de Sitter spacetime",
     )
@@ -579,7 +768,6 @@ def standard_coordinate_entry(name: str) -> StandardCoordinateEntry:
     if key not in catalog:
         raise TensorKernelError(f"Unknown standard coordinate system {name!r}.")
 
-
     return catalog[key]
 
 
@@ -587,11 +775,15 @@ def list_standard_coordinates() -> tuple[str, ...]:
     return tuple(sorted(standard_coordinate_catalog()))
 
 
-def standard_coordinate_system(name: str, *, manifold: Manifold | None = None, index_name: str | None = None) -> CoordinateSystem:
+def standard_coordinate_system(
+    name: str, *, manifold: Manifold | None = None, index_name: str | None = None
+) -> CoordinateSystem:
     return standard_coordinate_entry(name).coordinate_system(manifold, index_name=index_name)
 
 
-def standard_metric(name: str, coordinates: Sequence[Scalar] | None = None, parameters: Mapping[str, Scalar] | None = None) -> Any:
+def standard_metric(
+    name: str, coordinates: Sequence[Scalar] | None = None, parameters: Mapping[str, Scalar] | None = None
+) -> Any:
     return standard_coordinate_entry(name).metric(coordinates, parameters)
 
 
@@ -608,7 +800,9 @@ def _coordinate_domain_boundary_expressions(domain: CoordinateDomain, symbol: Sc
     return tuple(bounds)
 
 
-def coordinate_domain_assumptions(entry_or_name: StandardCoordinateEntry | str, coordinates: Sequence[Scalar] | None = None) -> tuple[Scalar, ...]:
+def coordinate_domain_assumptions(
+    entry_or_name: StandardCoordinateEntry | str, coordinates: Sequence[Scalar] | None = None
+) -> tuple[Scalar, ...]:
     """Return symbolic coordinate-domain assumptions for a catalog entry."""
     entry = standard_coordinate_entry(entry_or_name) if isinstance(entry_or_name, str) else entry_or_name
     coords = tuple(coordinates) if coordinates is not None else entry.symbols()
@@ -620,10 +814,15 @@ def coordinate_domain_assumptions(entry_or_name: StandardCoordinateEntry | str, 
     return tuple(clauses)
 
 
-def infer_coordinate_singularities(metric=None, coordinates: Sequence[Scalar] | None = None, jacobian_det=None, known: Sequence[CoordinateSingularity] = ()) -> tuple[CoordinateSingularity, ...]:
+def infer_coordinate_singularities(
+    metric=None,
+    coordinates: Sequence[Scalar] | None = None,
+    jacobian_det=None,
+    known: Sequence[CoordinateSingularity] = (),
+) -> tuple[CoordinateSingularity, ...]:
     """Infer obvious singular loci from metric determinant and/or Jacobian determinant.
 
-    This is intentionally conservative: it records determinant expressions rather
+    This is conservative: it records determinant expressions rather
     than attempting algebraic variety decomposition.
     """
     sp = _require_sympy()
@@ -667,8 +866,11 @@ def coordinate_map_between(source_name: str, target_name: str, *, manifold: Mani
             source,
             target,
             (r * sp.sin(theta), phi, r * sp.cos(theta)),
-            inverse=(sp.sqrt(rho ** 2 + z ** 2), sp.atan2(rho, z), phic),
-            singularities=infer_coordinate_singularities(jacobian_det=-r, known=source_entry.singularities((r, theta, phi)) + target_entry.singularities((rho, phic, z))),
+            inverse=(sp.sqrt(rho**2 + z**2), sp.atan2(rho, z), phic),
+            singularities=infer_coordinate_singularities(
+                jacobian_det=-r,
+                known=source_entry.singularities((r, theta, phi)) + target_entry.singularities((rho, phic, z)),
+            ),
             domain_notes={"constructed_from": "catalogued spherical-cylindrical transition branch"},
             name="spherical_to_cylindrical",
         )
@@ -680,9 +882,12 @@ def coordinate_map_between(source_name: str, target_name: str, *, manifold: Mani
         return CoordinateMap(
             source,
             target,
-            (sp.sqrt(rho ** 2 + z ** 2), sp.atan2(rho, z), phi),
+            (sp.sqrt(rho**2 + z**2), sp.atan2(rho, z), phi),
             inverse=(r * sp.sin(theta), phis, r * sp.cos(theta)),
-            singularities=infer_coordinate_singularities(jacobian_det=-rho / sp.sqrt(rho ** 2 + z ** 2), known=source_entry.singularities((rho, phi, z)) + target_entry.singularities((r, theta, phis))),
+            singularities=infer_coordinate_singularities(
+                jacobian_det=-rho / sp.sqrt(rho**2 + z**2),
+                known=source_entry.singularities((rho, phi, z)) + target_entry.singularities((r, theta, phis)),
+            ),
             domain_notes={"constructed_from": "catalogued cylindrical-spherical transition branch"},
             name="cylindrical_to_spherical",
         )
@@ -690,22 +895,47 @@ def coordinate_map_between(source_name: str, target_name: str, *, manifold: Mani
         raise TensorKernelError("Coordinate transition maps require equal dimensions.")
     if source_entry.name == target_entry.name:
         system = source_entry.coordinate_system(manifold)
-        return CoordinateMap(system, system, system.coordinate_symbols if hasattr(system, "coordinate_symbols") else source_entry.symbols(), inverse=source_entry.symbols(), name=f"{source_entry.name}_identity")
+        return CoordinateMap(
+            system,
+            system,
+            system.coordinate_symbols if hasattr(system, "coordinate_symbols") else source_entry.symbols(),
+            inverse=source_entry.symbols(),
+            name=f"{source_entry.name}_identity",
+        )
     source_to_cart = source_entry.map_to_cartesian(manifold=manifold)
     target_to_cart = target_entry.map_to_cartesian(manifold=source_to_cart.source.manifold)
     if target_to_cart.inverse is None:
         raise TensorKernelError(f"No inverse Cartesian branch is catalogued for {target_entry.name!r}.")
     cart_symbols = target_to_cart.target_symbols
-    forward = tuple(sp.cancel(expr.subs(dict(zip(cart_symbols, source_to_cart.forward)))) for expr in target_to_cart.inverse)
+    forward = tuple(
+        sp.cancel(expr.subs(dict(zip(cart_symbols, source_to_cart.forward)))) for expr in target_to_cart.inverse
+    )
     inverse = None
     if source_to_cart.inverse is not None:
         target_symbols = source_to_cart.target_symbols
-        inverse = tuple(sp.cancel(expr.subs(dict(zip(target_symbols, target_to_cart.forward)))) for expr in source_to_cart.inverse)
-    singularities = infer_coordinate_singularities(jacobian_det=sp.Matrix([[sp.diff(expr, coord) for coord in source_to_cart.source_symbols] for expr in forward]).det(), known=source_to_cart.singularities + target_to_cart.singularities)
-    return CoordinateMap(source_to_cart.source, target_to_cart.source, forward, inverse=inverse, singularities=singularities, domain_notes={"constructed_from": "cartesian transition branch"}, name=f"{source_entry.name}_to_{target_entry.name}")
+        inverse = tuple(
+            sp.cancel(expr.subs(dict(zip(target_symbols, target_to_cart.forward)))) for expr in source_to_cart.inverse
+        )
+    singularities = infer_coordinate_singularities(
+        jacobian_det=sp.Matrix(
+            [[sp.diff(expr, coord) for coord in source_to_cart.source_symbols] for expr in forward]
+        ).det(),
+        known=source_to_cart.singularities + target_to_cart.singularities,
+    )
+    return CoordinateMap(
+        source_to_cart.source,
+        target_to_cart.source,
+        forward,
+        inverse=inverse,
+        singularities=singularities,
+        domain_notes={"constructed_from": "cartesian transition branch"},
+        name=f"{source_entry.name}_to_{target_entry.name}",
+    )
 
 
-def complete_coordinate_metadata(name: str, coordinates: Sequence[Scalar] | None = None, parameters: Mapping[str, Scalar] | None = None) -> dict[str, Any]:
+def complete_coordinate_metadata(
+    name: str, coordinates: Sequence[Scalar] | None = None, parameters: Mapping[str, Scalar] | None = None
+) -> dict[str, Any]:
     """Return metric, domain, and inferred singularity metadata for a catalog entry."""
     entry = standard_coordinate_entry(name)
     coords = tuple(coordinates) if coordinates is not None else entry.symbols()

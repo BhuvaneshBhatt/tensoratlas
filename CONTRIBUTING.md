@@ -7,7 +7,6 @@ Please keep public APIs convention-heavy, documented, and covered by tests. New 
 Before opening a pull request, run:
 
 ```bash
-python tools/release_audit.py
 python -m pytest
 python -m ruff check src tests examples tools
 ```

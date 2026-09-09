@@ -12,7 +12,7 @@ class ReconstructionDiagnostics:
     factor_count: int
     contracted_name_count: int
     free_name_count: int
-    repeated_free_occurrences: int
+    repeated_free: int
     assignment_size: int
 
 
@@ -69,12 +69,14 @@ def reconstruction_diagnostics(term) -> ReconstructionDiagnostics:
         factor_count=len(getattr(term, "factors", tuple())),
         contracted_name_count=len(contracted),
         free_name_count=len(free),
-        repeated_free_occurrences=max(repeated_free, 0),
+        repeated_free=max(repeated_free, 0),
         assignment_size=len(assignment),
     )
 
 
-def tnf_term_to_expr(term, *, factor_converter, tensor_index_cls, indexed_tensor_cls, indexed_expr_cls, scalar_field_cls, scalar_cleanup):
+def tnf_term_to_expr(
+    term, *, factor_converter, tensor_index_cls, indexed_tensor_cls, indexed_expr_cls, scalar_field_cls, scalar_cleanup
+):
     factors = getattr(term, "factors", tuple())
     if not factors:
         return scalar_field_cls(None, scalar_cleanup(getattr(term, "scalar", 0)))

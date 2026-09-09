@@ -1,4 +1,11 @@
 from sympy.tensor.tensor import tensor_indices
+
+from tensoratlas.abstract_tensor import fully_symmetric_head, index_type, tensor_head
+from tensoratlas.performance_engineering import (
+    clear_reducer_caches,
+    get_reducer_cache_registry,
+    timed_execute_rewrite_policy,
+)
 from tensoratlas.rewrite_families import (
     RewritePolicy,
     apply_registered_rewrite_pipeline,
@@ -8,18 +15,12 @@ from tensoratlas.rewrite_families import (
     rewrite_policy,
     select_rewrite_policy,
 )
-from tensoratlas.performance_engineering import (
-    clear_reducer_caches,
-    get_reducer_cache_registry,
-    timed_execute_rewrite_policy,
-)
 from tensoratlas.standard_tensor_library import (
     get_standard_tensor_library,
     list_standard_tensor_libraries,
     standard_identity_library,
     standard_object,
 )
-from tensoratlas.abstract_tensor import index_type, fully_symmetric_head, tensor_head
 
 
 def test_rewrite_policy_selection_and_execution_trace():

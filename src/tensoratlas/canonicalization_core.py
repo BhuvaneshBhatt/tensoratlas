@@ -1,9 +1,11 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
+
 import sympy as sp
+
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
 
 from .semantic_core import compile_semantic_node, normalize_semantic_node, semantic_node_fingerprint
 
@@ -76,14 +78,16 @@ def _orbit_candidates_for_indexed_tensor(term: Any) -> tuple[tuple[Any, ...], ..
     # Riemann-style permutations
     if len(idx) == 4 and (md.get("riemann") or md.get("bianchi") or md.get("pair_symmetric")):
         a, b, c, d = idx
-        candidates.update({
-            (a, b, c, d),
-            (c, d, a, b),
-            (b, a, c, d),
-            (a, b, d, c),
-            (a, c, d, b),
-            (a, d, b, c),
-        })
+        candidates.update(
+            {
+                (a, b, c, d),
+                (c, d, a, b),
+                (b, a, c, d),
+                (a, b, d, c),
+                (a, c, d, b),
+                (a, d, b, c),
+            }
+        )
     return tuple(candidates)
 
 
@@ -117,7 +121,7 @@ def expr_canonical_key(expr: Any) -> tuple[Any, ...]:
         return ("IndexedTensorExpr", op, tuple(child_keys))
     try:
         return ("sympy", sp.srepr(sp.sympify(expr)))
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return ("repr", repr(expr))
 
 
@@ -149,4 +153,6 @@ def abstract_index_canonicalize(obj: Any) -> CanonicalizationCoreReport:
 
 
 def abstract_index_equivalent(left: Any, right: Any) -> bool:
-    return expr_canonical_key(canonicalize_indexed_expression(left)) == expr_canonical_key(canonicalize_indexed_expression(right))
+    return expr_canonical_key(canonicalize_indexed_expression(left)) == expr_canonical_key(
+        canonicalize_indexed_expression(right)
+    )

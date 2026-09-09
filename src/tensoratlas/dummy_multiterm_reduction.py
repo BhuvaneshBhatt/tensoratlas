@@ -1,20 +1,22 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
+
 import sympy as sp
 
-from .semantic_core import compile_semantic_node, normalize_semantic_node, semantic_node_fingerprint
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
 from .canonicalization_core import (
-    _tensor_name,
-    _tensor_variance,
-    _tensor_md,
-    _index_objects,
     _index_name,
+    _index_objects,
     _index_var,
     _orbit_candidates_for_indexed_tensor,
+    _tensor_md,
+    _tensor_name,
+    _tensor_variance,
 )
+from .semantic_core import compile_semantic_node, normalize_semantic_node, semantic_node_fingerprint
 
 
 @dataclass(frozen=True)
@@ -52,21 +54,25 @@ def _renumber_index_sequence(indices) -> tuple[tuple[str, int], ...]:
 def _tensor_tree_candidates(term: Any) -> tuple[tuple[Any, ...], ...]:
     cands = []
     for orbit in _orbit_candidates_for_indexed_tensor(term):
-        cands.append((
-            "IndexedTensor",
-            _tensor_name(term),
-            _tensor_variance(term),
-            _renumber_index_sequence(orbit),
-            tuple(sorted(k for k, v in _tensor_md(term).items() if v)),
-        ))
+        cands.append(
+            (
+                "IndexedTensor",
+                _tensor_name(term),
+                _tensor_variance(term),
+                _renumber_index_sequence(orbit),
+                tuple(sorted(k for k, v in _tensor_md(term).items() if v)),
+            )
+        )
     if not cands:
-        cands.append((
-            "IndexedTensor",
-            _tensor_name(term),
-            _tensor_variance(term),
-            _renumber_index_sequence(_index_objects(term)),
-            tuple(sorted(k for k, v in _tensor_md(term).items() if v)),
-        ))
+        cands.append(
+            (
+                "IndexedTensor",
+                _tensor_name(term),
+                _tensor_variance(term),
+                _renumber_index_sequence(_index_objects(term)),
+                tuple(sorted(k for k, v in _tensor_md(term).items() if v)),
+            )
+        )
     return tuple(cands)
 
 
@@ -83,7 +89,7 @@ def tree_canonical_key(expr: Any) -> tuple[Any, ...]:
         return ("IndexedTensorExpr", op, tuple(child_keys))
     try:
         return ("sympy", sp.srepr(sp.sympify(expr)))
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return ("repr", repr(expr))
 
 
@@ -143,7 +149,11 @@ def canonicalization_integrated_rewrite(expr_or_terms: Any) -> IntegratedRewrite
     applied = ("tree_dummy_relabeling", "multiterm_symmetry_canonicalization")
     if len(reduced) <= 1:
         applied = applied + ("canonical_group_reduction",)
-    if isinstance(expr_or_terms, Sequence) and not isinstance(expr_or_terms, (str, bytes)) and len(reduced) < len(expr_or_terms):
+    if (
+        isinstance(expr_or_terms, Sequence)
+        and not isinstance(expr_or_terms, (str, bytes))
+        and len(reduced) < len(expr_or_terms)
+    ):
         applied = applied + ("rewrite_engine_integration",)
     key = tuple((sp.simplify(c), tree_canonical_key(t)) for c, t in reduced)
     return IntegratedRewriteCanonicalizationReport(

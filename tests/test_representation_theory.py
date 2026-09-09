@@ -2,17 +2,17 @@ from sympy.tensor.tensor import tensor_indices
 
 from tensoratlas import (
     abstract_index_type,
-    fully_symmetric_head,
-    tensor_head,
-    index_type,
-    tableau_projector,
-    compose_tableau_projectors,
     apply_tableau_projector,
-    symmetry_adapted_basis,
+    compose_tableau_projectors,
     decompose_irreducible,
     decompose_tableau_product,
+    fully_symmetric_head,
+    index_type,
     multiterm_projector_reduce,
     representation_reduce,
+    symmetry_adapted_basis,
+    tableau_projector,
+    tensor_head,
 )
 
 
@@ -51,7 +51,7 @@ def test_tableau_product_decomposition_handles_products():
     expr = A(a, b, c, d) * B(e, f, g, h)
     comps = decompose_tableau_product(expr, [((0, 1), (2, 3))])
     assert len(comps) >= 1
-    assert all(hasattr(c, 'expr') for c in comps)
+    assert all(hasattr(c, "expr") for c in comps)
 
 
 def test_multiterm_projector_reduce_and_representation_reduce_use_canonicalization():
@@ -64,7 +64,7 @@ def test_multiterm_projector_reduce_and_representation_reduce_use_canonicalizati
     red2 = multiterm_projector_reduce(expr2, [((0, 1), (2, 3))]).expr
     assert str(red1) == str(red2)
     reduced, report = representation_reduce(expr1, [((0, 1), (2, 3))], with_report=True)
-    assert hasattr(reduced, 'expr')
+    assert hasattr(reduced, "expr")
     assert len(report.projectors) == 1
 
 
@@ -73,8 +73,8 @@ def test_irreducible_decomposition_uses_projectors_and_components():
     A = tensor_head("A", [V, V, V, V])
     a, b, c, d = _idx(V, "a b c d")
     expr = A(a, b, c, d)
-    report = decompose_irreducible(expr, [tableau_projector(((0, 1), (2, 3)) )])
+    report = decompose_irreducible(expr, [tableau_projector(((0, 1), (2, 3)))])
     assert len(report.projectors) == 1
     assert len(report.components) == 1
     projected = apply_tableau_projector(expr, report.projectors[0])
-    assert hasattr(projected, 'expr')
+    assert hasattr(projected, "expr")

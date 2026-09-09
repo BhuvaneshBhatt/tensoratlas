@@ -1,20 +1,19 @@
-
 import pytest
 import sympy as sp
 
 from tensoratlas import (
-    coordinate_chart,
-    TensorObject,
     TensorIndex,
+    TensorObject,
+    coordinate_chart,
     indexed,
+    indexed_equal,
     indices,
     normalize_indexed_expression,
     stronger_indexed_equal,
-    indexed_equal,
 )
-from tensoratlas.tensor_algebra import metric_tensor, permutation_tensor, kronecker_delta_tensor
+from tensoratlas.basis import orthonormal_cotangent_basis, orthonormal_tangent_basis
+from tensoratlas.tensor_algebra import kronecker_delta_tensor, metric_tensor, permutation_tensor
 from tensoratlas.tensor_indices import BundleCompatibilityError
-from tensoratlas.basis import orthonormal_tangent_basis, orthonormal_cotangent_basis
 
 
 def test_symmetry_aware_canonical_forms_metric_swap():

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import time
 
-from tensoratlas import clifford_algebra, gamma_generators, clifford_reduce
+from tensoratlas import clifford_algebra, clifford_reduce, gamma_generators
 
 
 def main() -> None:

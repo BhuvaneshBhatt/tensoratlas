@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -7,13 +6,15 @@ from typing import Any, Iterable, Mapping, Sequence
 
 import sympy as sp
 
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
 from .exterior_geometry import ExteriorFormNF, canonicalize_exterior_form, exterior_derivative_nf
 from .geometry_components import ComponentTensorField, component_geometry_report
 from .semantic_core import (
     SemanticNode,
     compile_semantic_node,
-    normalize_semantic_node,
     materialize_semantic_node,
+    normalize_semantic_node,
     semantic_execute,
     semantic_node_fingerprint,
 )
@@ -131,10 +132,14 @@ def _term_family_signature(term: Any) -> tuple[Any, ...]:
             tuple(sorted(k for k, v in _tensor_md(term).items() if v)),
         )
     if cls == "IndexedTensorExpr":
-        return ("IndexedTensorExpr", getattr(term, "op", None), tuple(_term_family_signature(a) for a in getattr(term, "args", ())))
+        return (
+            "IndexedTensorExpr",
+            getattr(term, "op", None),
+            tuple(_term_family_signature(a) for a in getattr(term, "args", ())),
+        )
     try:
         return ("sympy", sp.srepr(sp.sympify(term)))
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return ("repr", repr(term))
 
 
@@ -205,7 +210,9 @@ def _metric_family_key(term: Any) -> tuple[str, tuple[str, ...]] | None:
     return (_tensor_name(term), tuple(sorted(_index_names(term))))
 
 
-def _apply_orbit_rule(weighted_terms: list[tuple[sp.Expr, Any]], key_fn, threshold: int) -> tuple[list[tuple[sp.Expr, Any]], bool]:
+def _apply_orbit_rule(
+    weighted_terms: list[tuple[sp.Expr, Any]], key_fn, threshold: int
+) -> tuple[list[tuple[sp.Expr, Any]], bool]:
     buckets = {}
     rest = []
     for c, t in weighted_terms:
@@ -299,7 +306,9 @@ def semantic_core_native_canonicalize(obj: Any, *, subsystem: str = "generic") -
     )
 
 
-def semantic_core_native_canonicalize_many(objs: Iterable[Any], *, subsystem: str = "generic") -> tuple[SemanticCanonicalizationReport, ...]:
+def semantic_core_native_canonicalize_many(
+    objs: Iterable[Any], *, subsystem: str = "generic"
+) -> tuple[SemanticCanonicalizationReport, ...]:
     return tuple(semantic_core_native_canonicalize(o, subsystem=subsystem) for o in objs)
 
 
@@ -310,7 +319,7 @@ def _as_matrix_or_identity(mapping, chart_dim: int, coords: tuple[Any, ...]) -> 
         J = sp.eye(chart_dim)
     try:
         Jinv = sp.simplify(J.inv())
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         Jinv = None
     return J, Jinv
 
@@ -334,7 +343,11 @@ def deeper_cross_chart_transport_to_derived(field: ComponentTensorField, mapping
                     if var == "u":
                         factor *= J[out_idx[pos], in_idx[pos]]
                     else:
-                        factor *= (Jinv[in_idx[pos], out_idx[pos]] if Jinv is not None else sp.KroneckerDelta(in_idx[pos], out_idx[pos]))
+                        factor *= (
+                            Jinv[in_idx[pos], out_idx[pos]]
+                            if Jinv is not None
+                            else sp.KroneckerDelta(in_idx[pos], out_idx[pos])
+                        )
                 total += factor * arr[in_idx]
             out[out_idx] = sp.simplify(total)
     transported = ComponentTensorField(
@@ -378,7 +391,9 @@ def _convert_basis(form: ExteriorFormNF, context: MixedBasisMetricContext, *, to
         return form
     sign = _basis_permutation_sign(source, target)
     coeffs = {k: sp.simplify(sign * v) for k, v in form.terms.items()}
-    return canonicalize_exterior_form(ExteriorFormNF(context.dimension, coeffs, basis_labels=target, metadata=dict(form.metadata)))
+    return canonicalize_exterior_form(
+        ExteriorFormNF(context.dimension, coeffs, basis_labels=target, metadata=dict(form.metadata))
+    )
 
 
 def mixed_basis_hodge(form: ExteriorFormNF, context: MixedBasisMetricContext) -> InteroperableExteriorReport:
@@ -396,36 +411,52 @@ def mixed_basis_hodge(form: ExteriorFormNF, context: MixedBasisMetricContext) ->
         sign = -1 if inv_count % 2 else 1
         weight = _minor_det(ginv, I, I) * sp.sqrt(sp.Abs(detg))
         coeffs[J] = sp.simplify(coeffs.get(J, 0) + context.orientation_sign * sign * weight * coeff)
-    result = canonicalize_exterior_form(ExteriorFormNF(n, coeffs, basis_labels=context.coframe_labels, metadata=dict(form.metadata)))
+    result = canonicalize_exterior_form(
+        ExteriorFormNF(n, coeffs, basis_labels=context.coframe_labels, metadata=dict(form.metadata))
+    )
     return InteroperableExteriorReport(result=result, metadata={"operation": "hodge", "basis": "coframe"})
 
 
-def mixed_basis_codifferential(form: ExteriorFormNF, context: MixedBasisMetricContext, *, coordinates: tuple[Any, ...] | None = None) -> InteroperableExteriorReport:
+def mixed_basis_codifferential(
+    form: ExteriorFormNF, context: MixedBasisMetricContext, *, coordinates: tuple[Any, ...] | None = None
+) -> InteroperableExteriorReport:
     coords = coordinates or tuple(sp.Symbol(f"x{i}") for i in range(context.dimension))
     star1 = mixed_basis_hodge(form, context).result
     d_star = exterior_derivative_nf(star1, coords)
     star2 = mixed_basis_hodge(d_star, context).result
     sign = (-1) ** (context.dimension * form.degree + context.dimension + 1)
     coeffs = {k: sp.simplify(sign * v) for k, v in star2.terms.items()}
-    result = canonicalize_exterior_form(ExteriorFormNF(context.dimension, coeffs, basis_labels=context.coframe_labels, metadata=dict(form.metadata)))
+    result = canonicalize_exterior_form(
+        ExteriorFormNF(context.dimension, coeffs, basis_labels=context.coframe_labels, metadata=dict(form.metadata))
+    )
     return InteroperableExteriorReport(result=result, metadata={"operation": "codifferential", "basis": "coframe"})
 
 
-def mixed_basis_interior_product(vector_components: Sequence[Any], form: ExteriorFormNF, context: MixedBasisMetricContext) -> InteroperableExteriorReport:
+def mixed_basis_interior_product(
+    vector_components: Sequence[Any], form: ExteriorFormNF, context: MixedBasisMetricContext
+) -> InteroperableExteriorReport:
     form_cf = _convert_basis(form, context, to_coframe=True)
     coeffs: dict[tuple[int, ...], sp.Expr] = {}
     vec = [sp.sympify(v) for v in vector_components]
     for I, coeff in form_cf.terms.items():
         I = tuple(I)
         for pos, idx in enumerate(I):
-            J = I[:pos] + I[pos+1:]
+            J = I[:pos] + I[pos + 1 :]
             sign = -1 if pos % 2 else 1
             coeffs[J] = sp.simplify(coeffs.get(J, 0) + sign * vec[idx] * coeff)
-    result = canonicalize_exterior_form(ExteriorFormNF(context.dimension, coeffs, basis_labels=context.coframe_labels, metadata=dict(form.metadata)))
+    result = canonicalize_exterior_form(
+        ExteriorFormNF(context.dimension, coeffs, basis_labels=context.coframe_labels, metadata=dict(form.metadata))
+    )
     return InteroperableExteriorReport(result=result, metadata={"operation": "interior", "basis": "coframe"})
 
 
-def mixed_basis_lie_derivative(vector_components: Sequence[Any], form: ExteriorFormNF, context: MixedBasisMetricContext, *, coordinates: tuple[Any, ...] | None = None) -> InteroperableExteriorReport:
+def mixed_basis_lie_derivative(
+    vector_components: Sequence[Any],
+    form: ExteriorFormNF,
+    context: MixedBasisMetricContext,
+    *,
+    coordinates: tuple[Any, ...] | None = None,
+) -> InteroperableExteriorReport:
     coords = coordinates or tuple(sp.Symbol(f"x{i}") for i in range(context.dimension))
     i_part = mixed_basis_interior_product(vector_components, form, context).result
     d_i = exterior_derivative_nf(i_part, coords)
@@ -434,5 +465,7 @@ def mixed_basis_lie_derivative(vector_components: Sequence[Any], form: ExteriorF
     coeffs = dict(d_i.terms)
     for k, v in i_d.terms.items():
         coeffs[k] = sp.simplify(coeffs.get(k, 0) + v)
-    result = canonicalize_exterior_form(ExteriorFormNF(context.dimension, coeffs, basis_labels=context.coframe_labels, metadata=dict(form.metadata)))
+    result = canonicalize_exterior_form(
+        ExteriorFormNF(context.dimension, coeffs, basis_labels=context.coframe_labels, metadata=dict(form.metadata))
+    )
     return InteroperableExteriorReport(result=result, metadata={"operation": "lie", "basis": "coframe"})

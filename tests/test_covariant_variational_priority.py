@@ -2,11 +2,11 @@ import sympy as sp
 
 from tensoratlas.charts import CoordinateChart
 from tensoratlas.covariant_variational_geometry import (
+    coordinate_hypersurface_geometry,
+    covariant_variational_problem,
     metric_density,
     metric_volume_form,
-    covariant_variational_problem,
     perturb_metric_geometry,
-    coordinate_hypersurface_geometry,
 )
 
 

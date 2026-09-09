@@ -6,6 +6,8 @@ from typing import Any, Callable
 
 import sympy as sp
 
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
 
 def to_latex(obj: Any) -> str:
     """Return a LaTeX representation using SymPy when possible."""
@@ -13,7 +15,7 @@ def to_latex(obj: Any) -> str:
         if hasattr(obj, "components") and not isinstance(obj, sp.Basic):
             return sp.latex(getattr(obj, "components"))
         return sp.latex(obj)
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return str(obj)
 
 
@@ -52,6 +54,7 @@ def nonzero_components(array: Any, *, simplify: bool | Callable[[Any], Any] = Fa
                 if value != 0:
                     out[(i, j)] = value
         return out
+
     def visit(obj: Any, prefix: tuple[int, ...]) -> None:
         if _is_seq(obj):
             for i, item in enumerate(obj):
@@ -60,11 +63,14 @@ def nonzero_components(array: Any, *, simplify: bool | Callable[[Any], Any] = Fa
             value = clean(obj)
             if value != 0:
                 out[prefix] = value
+
     visit(array, ())
     return out
 
 
-def display_nonzero_components(array: Any, *, name: str = "T", simplify: bool | Callable[[Any], Any] = False) -> dict[str, Any]:
+def display_nonzero_components(
+    array: Any, *, name: str = "T", simplify: bool | Callable[[Any], Any] = False
+) -> dict[str, Any]:
     """Return labeled nonzero components for notebook display.
 
     Simplification is disabled by default for predictable notebook latency.

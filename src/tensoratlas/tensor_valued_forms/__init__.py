@@ -1,6 +1,14 @@
-"""Tensor-valued differential forms and Cartan/gauge workflows."""
+"""Deprecated compatibility facade for tensor-valued forms.
 
-from .cartan import (
+Use ``tensoratlas.semantics.forms`` for declarations and
+``tensoratlas.realizations.tensor_valued_forms`` / ``forms_cartan`` for concrete
+component workflows.
+"""
+
+from tensoratlas._compat import warn_legacy_import
+
+warn_legacy_import("tensoratlas.tensor_valued_forms", "tensoratlas.realizations.tensor_valued_forms")
+from tensoratlas.realizations.forms_cartan import (
     cartan_first_equation,
     cartan_second_equation,
     compose_endomorphism_forms,
@@ -10,7 +18,11 @@ from .cartan import (
     solder_form,
     torsion_form,
 )
-from .valued import TensorValuedForm, exterior_derivative_tvform, wedge_tensor_valued_forms
+from tensoratlas.realizations.tensor_valued_forms import (
+    TensorValuedForm,
+    exterior_derivative_tvform,
+    wedge_tensor_valued_forms,
+)
 
 __all__ = [
     "TensorValuedForm",

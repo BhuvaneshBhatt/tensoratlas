@@ -1,29 +1,31 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Optional, Sequence, Tuple, Iterable, Set
+from typing import Dict, Iterable, Optional, Sequence, Set, Tuple
 
 import sympy as sp
 
-from .charts import CoordinateChart
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
+from .normal_forms import TNFMatrix, tnf_build_matrix, tnf_column_from_entries, tnf_matrix_to_sympy
+from .realizations.coordinate_charts import CoordinateChart
 from .simplification_core import canonical_simplify
 from .simplification_policy import simplify_object
-from .normal_forms import TNFMatrix, tnf_build_matrix, tnf_column_from_entries, tnf_matrix_to_sympy
+
 
 def _refine_with_assumptions(expr: sp.Expr, assumptions: Optional[sp.Expr], *, simplify_first: bool = True) -> sp.Expr:
     simplified = expr
     if simplify_first:
         try:
             simplified = sp.simplify(expr)
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             simplified = expr
     if assumptions is None:
         return simplified
     try:
         return sp.refine(simplified, assumptions)
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return simplified
-
 
 
 @dataclass(frozen=True)
@@ -50,7 +52,11 @@ class CoordinateMap:
         return self.inverse_exprs_func is not None
 
     def symbolic_inverse_kind(self) -> str:
-        return str((self.metadata or {}).get("symbolic_inverse_kind", "explicit" if self.inverse_exprs_func is not None else "none"))
+        return str(
+            (self.metadata or {}).get(
+                "symbolic_inverse_kind", "explicit" if self.inverse_exprs_func is not None else "none"
+            )
+        )
 
     def branch_assumptions(self) -> Optional[sp.Expr]:
         return (self.metadata or {}).get("branch_assumptions", None)
@@ -82,7 +88,7 @@ class CoordinateMap:
             return det
         try:
             return sp.simplify(det)
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             return det
 
     def inverse_jacobian_tnf(self, coords: Optional[Tuple[sp.Symbol, ...]] = None) -> TNFMatrix:
@@ -113,24 +119,26 @@ class CoordinateMap:
             target_symbols = set(target_coords)
             try:
                 target_symbols.update(sp.sympify(value).free_symbols for value in [])
-            except Exception:
+            except SYMBOLIC_FALLBACK_ERRORS:
                 pass
             for param_value in getattr(self.target, "parameters", lambda: {})().values():
                 try:
                     target_symbols.update(sp.sympify(param_value).free_symbols)
-                except Exception:
+                except SYMBOLIC_FALLBACK_ERRORS:
                     pass
             free_symbols = set()
             for value in point:
                 try:
                     free_symbols.update(sp.sympify(value).free_symbols)
-                except Exception:
+                except SYMBOLIC_FALLBACK_ERRORS:
                     pass
             if target_symbols and free_symbols and free_symbols <= target_symbols:
                 return tnf_column_from_entries(target_coords)
         subs = dict(zip(coords, point))
         simplification_level = "refined" if self.symbolic_inverse_kind() == "root_based" else "strong"
-        return tnf_column_from_entries(simplify_object(expr.subs(subs), level=simplification_level) for expr in self.mapping_exprs(coords))
+        return tnf_column_from_entries(
+            simplify_object(expr.subs(subs), level=simplification_level) for expr in self.mapping_exprs(coords)
+        )
 
     def map_properties(self) -> Tuple[str, ...]:
         keys = [
@@ -180,20 +188,26 @@ class CoordinateMap:
                 if inv_exprs is None:
                     inv_exprs = tuple(sp.Symbol(f"inv_{i}") for i in range(self.source.dimension))
                 simp_exprs = (self.metadata or {}).get("simplified_inverse_mapping_exprs_preview", inv_exprs)
-                payload.update({
-                    "inverse_mapping_exprs": inv_exprs,
-                    "simplified_inverse_mapping_exprs": simp_exprs,
-                })
+                payload.update(
+                    {
+                        "inverse_mapping_exprs": inv_exprs,
+                        "simplified_inverse_mapping_exprs": simp_exprs,
+                    }
+                )
             else:
-                payload.update({
-                    "inverse_mapping_exprs": self.inverse_mapping_exprs(tc),
-                    "simplified_inverse_mapping_exprs": self.simplified_inverse_mapping_exprs(tc),
-                })
+                payload.update(
+                    {
+                        "inverse_mapping_exprs": self.inverse_mapping_exprs(tc),
+                        "simplified_inverse_mapping_exprs": self.simplified_inverse_mapping_exprs(tc),
+                    }
+                )
         else:
-            payload.update({
-                "inverse_mapping_exprs": None,
-                "simplified_inverse_mapping_exprs": None,
-            })
+            payload.update(
+                {
+                    "inverse_mapping_exprs": None,
+                    "simplified_inverse_mapping_exprs": None,
+                }
+            )
         return payload
 
 

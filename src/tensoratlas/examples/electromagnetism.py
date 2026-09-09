@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from tensoratlas.tensor_valued_forms import TensorValuedForm, exterior_derivative_tvform, gauge_curvature
+from tensoratlas.realizations.forms_cartan import gauge_curvature
+from tensoratlas.realizations.tensor_valued_forms import TensorValuedForm, exterior_derivative_tvform
 
 
 def electromagnetic_workflow() -> dict[str, object]:

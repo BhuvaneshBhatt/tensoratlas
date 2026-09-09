@@ -11,7 +11,6 @@ from tensoratlas.differential_forms_frame import basis_one_form, wedge_forms
 from tensoratlas.geometric_algebra import GeometricAlgebra
 from tensoratlas.relativity import scalar_curvature, two_sphere_metric
 
-
 # 1. Coordinate transformation
 x, y = sp.symbols("x y", real=True)
 

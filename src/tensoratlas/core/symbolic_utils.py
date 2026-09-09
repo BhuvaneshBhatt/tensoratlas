@@ -1,8 +1,11 @@
 """Small shared helpers for optional SymPy-backed component code."""
+
 from __future__ import annotations
 
 from itertools import product
 from typing import Any, Callable, Iterable, Sequence
+
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
 
 from .manifolds import TensorKernelError
 
@@ -14,7 +17,7 @@ def require_sympy(context: str = "symbolic operation"):
     """Import SymPy with a consistent TensorAtlas error message."""
     try:
         import sympy as sp  # type: ignore
-    except Exception as exc:  # pragma: no cover
+    except SYMBOLIC_FALLBACK_ERRORS as exc:  # pragma: no cover
         raise TensorKernelError(f"{context} requires SymPy.") from exc
     return sp
 
@@ -28,7 +31,7 @@ def cancel_safely(value: Scalar) -> Scalar:
     """Apply a cheap rational simplification, falling back to the input."""
     try:
         return require_sympy("scalar simplification").cancel(value)
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return value
 
 
@@ -37,7 +40,7 @@ def trig_cancel_safely(value: Scalar) -> Scalar:
     sp = require_sympy("scalar simplification")
     try:
         return sp.cancel(sp.trigsimp(value))
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return value
 
 

@@ -1,4 +1,5 @@
 """Formal sign and convention policies for geometry calculations."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass

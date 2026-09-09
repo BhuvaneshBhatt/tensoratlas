@@ -152,8 +152,8 @@ def test_canonical_double_coset_matches_independent_bruteforce_oracle():
 def test_backend_protocol_default_backend_and_reference_oracle():
     from tensoratlas.core import (
         CanonicalizationBackend,
-        default_permutation_backend,
         brute_force_double_coset,
+        default_permutation_backend,
     )
 
     backend = default_permutation_backend()

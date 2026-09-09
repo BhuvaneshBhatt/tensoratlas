@@ -1,16 +1,16 @@
 import sympy as sp
 
 from tensoratlas import (
+    basic_root_cache_stats,
     basic_root_canonicalize,
+    clear_basic_root_cache,
     extract_algebraic_atoms,
     is_nested_algebraic_form,
     is_plain_algebraic_form,
     normalize_algebraic_forms,
-    rewrite_special_angle_forms,
-    reduce_with_minpoly_relations,
     prove_zero_via_minpolys,
-    clear_basic_root_cache,
-    basic_root_cache_stats,
+    reduce_with_minpoly_relations,
+    rewrite_special_angle_forms,
 )
 
 

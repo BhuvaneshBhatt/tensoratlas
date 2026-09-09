@@ -5,8 +5,8 @@ import sympy as sp
 from benchmarks._common import print_report, run_case
 from tensoratlas import (
     algebraically_equal_basic,
-    basic_root_canonicalize,
     basic_root_cache_stats,
+    basic_root_canonicalize,
     clear_basic_root_cache,
     possibly_zero,
 )
@@ -40,8 +40,12 @@ def _uncertain_case() -> bool:
 def build_cases():
     clear_basic_root_cache()
     return [
-        run_case("algebraic_zero_testing_cold", _cold_zero_case, repeat=200, metadata={"cache": basic_root_cache_stats()}),
-        run_case("algebraic_zero_testing_warm", _warm_zero_case, repeat=500, metadata={"cache": basic_root_cache_stats()}),
+        run_case(
+            "algebraic_zero_testing_cold", _cold_zero_case, repeat=200, metadata={"cache": basic_root_cache_stats()}
+        ),
+        run_case(
+            "algebraic_zero_testing_warm", _warm_zero_case, repeat=500, metadata={"cache": basic_root_cache_stats()}
+        ),
         run_case("algebraic_special_angle_zero", _special_angle_case, repeat=200),
         run_case("algebraic_equality_basic", _algebraic_equality_case, repeat=300),
         run_case("algebraic_uncertain_symbolic", _uncertain_case, repeat=200),

@@ -1,4 +1,5 @@
 """Curvature-head helpers and algebraic curvature identities."""
+
 from __future__ import annotations
 
 from .indices import AbstractIndex, IndexType
@@ -49,7 +50,7 @@ def first_bianchi_identity(
 def is_first_bianchi_sum(expr: TensorExpr, curvature: TensorHead | None = None) -> bool:
     """Recognize the exact three-term mixed-curvature cyclic sum.
 
-    This is intentionally narrow.  General linear reduction modulo Bianchi
+    This is narrow.  General linear reduction modulo Bianchi
     identities belongs to the general multiterm reduction engine.
     """
     expr = canonicalize(expr)

@@ -7,6 +7,7 @@ import sympy as sp
 from tensoratlas.core import catalog_transition_map, tensor_contract, tensor_product
 from tensoratlas.display import display_nonzero_components
 from tensoratlas.geometric_algebra import GeometricAlgebra
+from tensoratlas.realizations.tensor_valued_forms import TensorValuedForm
 from tensoratlas.relativity import (
     christoffel_component,
     geodesic_equation,
@@ -14,7 +15,6 @@ from tensoratlas.relativity import (
     scalar_curvature,
     two_sphere_metric,
 )
-from tensoratlas.tensor_valued_forms import TensorValuedForm
 
 
 def coordinate_map_summary_example() -> dict[str, object]:

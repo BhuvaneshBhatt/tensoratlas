@@ -4,10 +4,17 @@ from typing import Any
 
 import sympy as sp
 
+from .normal_forms import (
+    TNFMatrix,
+    TNFTensorArray,
+    as_tnf_array,
+    as_tnf_matrix,
+    tnf_build_array,
+    tnf_build_matrix,
+    tnf_iter_indices,
+)
 from .simplification_core import canonical_simplify
 from .symbolic_simplification_policy import bounded_algebraic_simplify_expr
-from .normal_forms import TNFMatrix, TNFTensorArray, as_tnf_array, as_tnf_matrix, tnf_build_array, tnf_build_matrix, tnf_iter_indices
-
 
 SIMPLIFICATION_LEVELS = ("cheap", "normal", "strong")
 
@@ -30,7 +37,6 @@ def simplify_expr(expr: Any, *, level: str = "normal"):
     if level == "strong":
         return strong_simplify(expr)
     return normal_simplify(expr)
-
 
 
 def simplify_object(obj: Any, *, level: str = "normal"):

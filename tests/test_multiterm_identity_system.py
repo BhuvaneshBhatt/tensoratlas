@@ -60,6 +60,6 @@ def test_identity_orbit_generates_renamed_relations():
     x, y, z = index_type.indices("x y z")
     T = TensorHead("T", (index_type, index_type, index_type))
     identity = antisymmetrized_identity(T, (a, b, c), (0, 1, 2))
-    renamed, = identity_orbit(identity, ({a: x, b: y, c: z},))
+    (renamed,) = identity_orbit(identity, ({a: x, b: y, c: z},))
     reduced = reduce_multiterm(T(z, y, x), (renamed,))
     assert "T(^z,^y,^x)" not in repr(reduced)

@@ -1,0 +1,56 @@
+{
+  "clifford_fierz": {
+    "legacy_is_shim": false,
+    "legacy_location": "tensoratlas.exterior_spin_algebra",
+    "legacy_status": "compatibility",
+    "normalization": "tensoratlas.normalization.fierz",
+    "note": "The baseline Clifford ontology remains authoritative; Fierz normalization and explicit matrices extend it rather than duplicate it.",
+    "parity_tests": true,
+    "realization_api": "tensoratlas.realizations.clifford_matrices",
+    "semantic_ir": "tensoratlas.semantics.spinors",
+    "status": "pipeline_native"
+  },
+  "component_frame": {
+    "legacy_is_shim": true,
+    "legacy_location": "tensoratlas.core.components",
+    "legacy_status": "deprecated",
+    "normalization": "not_applicable",
+    "note": "Implementation physically relocated to tensoratlas.realizations after lazy core export-graph disentanglement; legacy core path is a parity-proven deprecated pure shim.",
+    "parity_tests": true,
+    "realization_api": "tensoratlas.realizations.components",
+    "semantic_ir": true,
+    "status": "pipeline_native"
+  },
+  "differential_geometry": {
+    "legacy_is_shim": false,
+    "legacy_location": "tensoratlas.relativity.curvature",
+    "legacy_status": "compatibility",
+    "normalization": "tensoratlas.normalization.differential_geometry",
+    "note": "Formal curvature and coordinate curvature remain authoritative baseline engines behind canonical layer facades.",
+    "parity_tests": true,
+    "realization_api": "tensoratlas.realizations.differential_geometry",
+    "semantic_ir": "tensoratlas.connection_curvature",
+    "status": "pipeline_native"
+  },
+  "tensor_valued_forms": {
+    "legacy_is_shim": true,
+    "legacy_location": "tensoratlas.tensor_valued_forms",
+    "legacy_status": "deprecated",
+    "normalization": "tensoratlas.normalization.forms",
+    "parity_tests": true,
+    "realization_api": "tensoratlas.realizations.tensor_valued_forms",
+    "semantic_ir": "tensoratlas.semantics.forms",
+    "status": "pipeline_native"
+  },
+  "vector_calculus": {
+    "legacy_is_shim": true,
+    "legacy_location": "tensoratlas.core.vector_calculus",
+    "legacy_status": "deprecated",
+    "normalization": "not_applicable",
+    "note": "Implementation physically relocated to tensoratlas.realizations after lazy core export-graph disentanglement; legacy core path is a parity-proven deprecated pure shim.",
+    "parity_tests": true,
+    "realization_api": "tensoratlas.realizations.vector_calculus",
+    "semantic_ir": true,
+    "status": "pipeline_native"
+  }
+}

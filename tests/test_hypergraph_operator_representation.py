@@ -1,21 +1,21 @@
 from sympy.tensor.tensor import tensor_indices
 
 from tensoratlas import (
+    HypergraphCanonizationReport,
     abstract_index_type,
-    fully_symmetric_head,
-    riemann_tensor_head,
-    canonical_reduce_by_hypergraph,
+    apply_tableau_projector,
     build_operator_tree,
-    expand_operator_tree,
+    canonical_reduce_by_hypergraph,
     commute_operator_tree,
     connection,
     covariant_derivative_operator,
-    index_type,
-    tableau_projector,
-    apply_tableau_projector,
     decompose_irreducible,
+    expand_operator_tree,
+    fully_symmetric_head,
+    index_type,
     representation_reduce,
-    HypergraphCanonizationReport,
+    riemann_tensor_head,
+    tableau_projector,
 )
 
 

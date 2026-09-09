@@ -13,7 +13,12 @@ class BridgeContractResult:
     preserves_canonical_key: bool
 
 
-def check_bridge_contract(obj: Any, forward: Callable[[Any], Any], backward: Callable[[Any], Any], canonical_key: Callable[[Any], Any] | None = None) -> BridgeContractResult:
+def check_bridge_contract(
+    obj: Any,
+    forward: Callable[[Any], Any],
+    backward: Callable[[Any], Any],
+    canonical_key: Callable[[Any], Any] | None = None,
+) -> BridgeContractResult:
     canonical = canonical_key or structural_key
     forward_obj = forward(obj)
     roundtrip_obj = backward(forward_obj)

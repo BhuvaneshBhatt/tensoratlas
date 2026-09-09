@@ -1,11 +1,12 @@
-
 from __future__ import annotations
 
 from functools import lru_cache
+from itertools import permutations, product
 from typing import Any
-from itertools import product, permutations
 
 import sympy as sp
+
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
 
 from .canonical_keys import structural_key
 
@@ -13,7 +14,7 @@ from .canonical_keys import structural_key
 def _safe_call(fn, *args, **kwargs):
     try:
         return fn(*args, **kwargs)
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return None
 
 
@@ -22,30 +23,34 @@ def canonical_match_object(obj: Any) -> Any:
 
     if cls in {"ExteriorFormNF", "HodgeExpr", "CodifferentialExpr", "InteriorExpr", "LieExpr"}:
         from .semantic_core import semantic_normalize_object
+
         return semantic_normalize_object(obj)
 
     if cls == "GammaStringExpr":
         from .semantic_ops import evaluate_semantic_operator
+
         return sp.expand(evaluate_semantic_operator(obj))
 
     if cls in {"IndexedTensor", "IndexedTensorExpr"}:
         from .tensor_indices import alpha_rename_dummies, canonical_indexed_form
+
         renamed = alpha_rename_dummies(obj, prefix="d")
         return canonical_indexed_form(renamed)
 
     if cls in {"AbstractTensorExpr", "AbstractTensor", "TensorMonomial"}:
         try:
             from .abstract_tensor import canonical_tensor_expression
+
             norm = canonical_tensor_expression(obj)
             if hasattr(norm, "expr"):
                 return norm.expr
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             pass
 
     if isinstance(obj, sp.Basic):
         try:
             return sp.expand(obj)
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             return obj
 
     return obj
@@ -54,7 +59,7 @@ def canonical_match_object(obj: Any) -> Any:
 def _coerce_basic(obj: Any) -> Any:
     try:
         return sp.sympify(obj)
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return obj
 
 
@@ -63,16 +68,18 @@ def semantic_match_key(obj: Any) -> tuple[Any, ...]:
     cls = type(canon).__name__
     if cls in {"ExteriorFormNF", "HodgeExpr", "CodifferentialExpr", "InteriorExpr", "LieExpr", "GammaStringExpr"}:
         from .semantic_core import compile_semantic_node, semantic_node_fingerprint
+
         return semantic_node_fingerprint(compile_semantic_node(canon))
     if cls in {"IndexedTensor", "IndexedTensorExpr"}:
         from .semantic_core import compile_semantic_node
+
         node = compile_semantic_node(canon)
         rsigs = indexed_identity_rewrite_signatures(node)
         return min(rsigs, key=repr) if rsigs else indexed_graph_family_signature(node)
     if isinstance(canon, (sp.Basic, int, float)):
         try:
             return ("sympy", sp.srepr(sp.sympify(canon)))
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             pass
     return ("structural", structural_key(canon))
 
@@ -80,13 +87,16 @@ def semantic_match_key(obj: Any) -> tuple[Any, ...]:
 def semantic_equivalent_objects(left: Any, right: Any) -> bool:
     lcls = type(left).__name__
     rcls = type(right).__name__
-    if lcls in {"IndexedTensor", "IndexedTensorExpr", "SemanticNode"} or rcls in {"IndexedTensor", "IndexedTensorExpr", "SemanticNode"}:
+    if lcls in {"IndexedTensor", "IndexedTensorExpr", "SemanticNode"} or rcls in {
+        "IndexedTensor",
+        "IndexedTensorExpr",
+        "SemanticNode",
+    }:
         try:
             return indexed_graph_equivalent(left, right)
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             pass
     return semantic_match_key(left) == semantic_match_key(right)
-
 
 
 def _perm_sign(perm: tuple[int, ...]) -> int:
@@ -98,13 +108,12 @@ def _perm_sign(perm: tuple[int, ...]) -> int:
     return -1 if inv % 2 else 1
 
 
-
 def indexed_tensor_orbit_specs(obj: Any, *, max_states: int = 64) -> tuple[tuple[tuple[int, ...], int], ...]:
     cls = type(obj).__name__
-    if cls != 'IndexedTensor':
-        return ((tuple(range(len(getattr(obj, 'indices', tuple())))), 1),)
+    if cls != "IndexedTensor":
+        return ((tuple(range(len(getattr(obj, "indices", tuple())))), 1),)
     n = len(obj.indices)
-    md = getattr(getattr(obj, 'tensor', None), 'symmetry_metadata', {}) or {}
+    md = getattr(getattr(obj, "tensor", None), "symmetry_metadata", {}) or {}
     groups = []
 
     def _all_perms(grp, antisym=False):
@@ -114,12 +123,12 @@ def indexed_tensor_orbit_specs(obj: Any, *, max_states: int = 64) -> tuple[tuple
             vals.append((perm, sign))
         return tuple(vals)
 
-    for key in ('symmetric', 'antisymmetric'):
+    for key in ("symmetric", "antisymmetric"):
         for group in md.get(key, ()):
             grp = tuple(int(i) for i in group)
-            groups.append((grp, _all_perms(grp, antisym=(key == 'antisymmetric'))))
+            groups.append((grp, _all_perms(grp, antisym=(key == "antisymmetric"))))
 
-    for group in md.get('cyclic', ()):
+    for group in md.get("cyclic", ()):
         grp = tuple(int(i) for i in group)
         perms = []
         m = len(grp)
@@ -128,7 +137,7 @@ def indexed_tensor_orbit_specs(obj: Any, *, max_states: int = 64) -> tuple[tuple
             perms.append((perm, 1))
         groups.append((grp, tuple(perms)))
 
-    for key, sign0 in (('pair_symmetric', 1), ('pair_antisymmetric', -1)):
+    for key, sign0 in (("pair_symmetric", 1), ("pair_antisymmetric", -1)):
         for pair_group in md.get(key, ()):
             # expected shape: ((a,b),(c,d),...)
             pair_group = tuple(tuple(int(i) for i in grp) for grp in pair_group)
@@ -178,8 +187,10 @@ def indexed_tensor_orbit_specs(obj: Any, *, max_states: int = 64) -> tuple[tuple
         out = [(tuple(range(n)), 1)]
     return tuple(out)
 
+
 def _unique_orbit_nodes(items: list[tuple[Any, int]], *, max_states: int = 128) -> tuple[tuple[Any, int], ...]:
     from .semantic_core import semantic_node_fingerprint
+
     seen = set()
     out = []
     for node, sign in items:
@@ -191,8 +202,6 @@ def _unique_orbit_nodes(items: list[tuple[Any, int]], *, max_states: int = 128) 
         if len(out) >= max_states:
             break
     return tuple(out)
-
-
 
 
 def _normalize_symmetry_group(group: Any) -> Any:
@@ -208,13 +217,16 @@ def _normalize_symmetry_group(group: Any) -> Any:
         norm = tuple(_normalize_symmetry_group(g) for g in group)
         try:
             return tuple(sorted(norm))
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             return norm
     return group
 
 
-def _collect_index_name_stats(node: Any, stats: dict[tuple[str, Any], dict[str, Any]], order: list[tuple[str, Any]]) -> None:
+def _collect_index_name_stats(
+    node: Any, stats: dict[tuple[str, Any], dict[str, Any]], order: list[tuple[str, Any]]
+) -> None:
     from .semantic_core import SemanticNode
+
     if not isinstance(node, SemanticNode):
         return
     if node.kind == "tensor_index" and node.children:
@@ -229,8 +241,10 @@ def _collect_index_name_stats(node: Any, stats: dict[tuple[str, Any], dict[str, 
     for child in node.children:
         _collect_index_name_stats(child, stats, order)
 
+
 def indexed_tree_dummy_normalize(node: Any) -> Any:
     from .semantic_core import SemanticNode
+
     if not isinstance(node, SemanticNode):
         return node
     stats = {}
@@ -240,7 +254,7 @@ def indexed_tree_dummy_normalize(node: Any) -> Any:
     counter = 0
     for key in order:
         variances = stats[key]["variances"]
-        if 'u' in variances and 'l' in variances:
+        if "u" in variances and "l" in variances:
             rename[key] = f"d{counter}"
             counter += 1
 
@@ -257,8 +271,12 @@ def indexed_tree_dummy_normalize(node: Any) -> Any:
                 children=(SemanticNode("atom", value=sp.Symbol(new_name), metadata=dict(cur.children[0].metadata)),),
                 metadata=dict(cur.metadata),
             )
-        return SemanticNode(cur.kind, value=cur.value, children=tuple(rec(ch) for ch in cur.children), metadata=dict(cur.metadata))
+        return SemanticNode(
+            cur.kind, value=cur.value, children=tuple(rec(ch) for ch in cur.children), metadata=dict(cur.metadata)
+        )
+
     return rec(node)
+
 
 def indexed_expression_orbit_nodes(node: Any, *, max_states: int = 128) -> tuple[tuple[Any, int], ...]:
     from .semantic_core import SemanticNode
@@ -302,6 +320,7 @@ def indexed_expression_orbit_nodes(node: Any, *, max_states: int = 128) -> tuple
             if total > max_states:
                 break
         from itertools import product as _product
+
         for combo in _product(*child_variants):
             children = tuple(item[0] for item in combo)
             sign = 1
@@ -344,7 +363,9 @@ def _indexed_tree_refinement_data(node: Any):
             slots = []
             for slot, child in enumerate(cur.children):
                 if isinstance(child, SemanticNode) and child.kind == "tensor_index" and child.children:
-                    variance, bundle = child.value if isinstance(child.value, tuple) and len(child.value) == 2 else (None, None)
+                    variance, bundle = (
+                        child.value if isinstance(child.value, tuple) and len(child.value) == 2 else (None, None)
+                    )
                     name = str(getattr(child.children[0], "value", ""))
                     cls_key = (name, bundle)
                     class_occ.setdefault(cls_key, []).append((leaf_id, slot, variance, bundle))
@@ -357,8 +378,10 @@ def _indexed_tree_refinement_data(node: Any):
     visit(node)
     return leaves, class_occ
 
+
 def indexed_contraction_graph_signature(node: Any, *, rounds: int = 4) -> tuple[Any, ...]:
     from .semantic_core import SemanticNode
+
     if not isinstance(node, SemanticNode):
         return ("non_semantic", structural_key(node))
     node = indexed_tree_dummy_normalize(node)
@@ -368,8 +391,7 @@ def indexed_contraction_graph_signature(node: Any, *, rounds: int = 4) -> tuple[
 
     leaf_labels = [("leaf", leaf["tensor_sig"]) for leaf in leaves]
     class_labels = {
-        cls: ("class", tuple(sorted((occ[2], occ[3]) for occ in occs)), len(occs))
-        for cls, occs in class_occ.items()
+        cls: ("class", tuple(sorted((occ[2], occ[3]) for occ in occs)), len(occs)) for cls, occs in class_occ.items()
     }
 
     for _ in range(rounds):
@@ -414,8 +436,10 @@ def indexed_contraction_graph_signature(node: Any, *, rounds: int = 4) -> tuple[
         tuple(child_sigs),
     )
 
+
 def indexed_graph_equivalent(left: Any, right: Any) -> bool:
     from .semantic_core import compile_semantic_node
+
     lnode = left if type(left).__name__ == "SemanticNode" else compile_semantic_node(left)
     rnode = right if type(right).__name__ == "SemanticNode" else compile_semantic_node(right)
 
@@ -432,11 +456,11 @@ def indexed_graph_equivalent(left: Any, right: Any) -> bool:
 
     try:
         lvars = indexed_expression_orbit_nodes(lnode)
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         lvars = ((lnode, 1),)
     try:
         rvars = indexed_expression_orbit_nodes(rnode)
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         rvars = ((rnode, 1),)
     lsigs = set()
     for v, _ in lvars:
@@ -449,6 +473,7 @@ def indexed_graph_equivalent(left: Any, right: Any) -> bool:
 
 def indexed_identity_family_signature(node: Any) -> tuple[Any, ...]:
     from .semantic_core import SemanticNode
+
     if not isinstance(node, SemanticNode):
         return tuple()
 
@@ -470,7 +495,7 @@ def indexed_identity_family_signature(node: Any) -> tuple[Any, ...]:
                     norm = tuple(_normalize_symmetry_group(g) for g in md.get(key, ()))
                     try:
                         norm = tuple(sorted(norm))
-                    except Exception:
+                    except SYMBOLIC_FALLBACK_ERRORS:
                         pass
                     tags.append((key, norm))
 
@@ -500,6 +525,7 @@ def indexed_identity_family_signature(node: Any) -> tuple[Any, ...]:
     visit(node)
     return tuple(sorted(families))
 
+
 def indexed_graph_family_signature(node: Any, *, rounds: int = 4) -> tuple[Any, ...]:
     return (
         indexed_contraction_graph_signature(node, rounds=rounds),
@@ -509,6 +535,7 @@ def indexed_graph_family_signature(node: Any, *, rounds: int = 4) -> tuple[Any, 
 
 def _tensor_index_names_from_node(node: Any) -> tuple[str, ...]:
     from .semantic_core import SemanticNode
+
     if not isinstance(node, SemanticNode) or node.kind != "indexed_tensor":
         return tuple()
     out = []
@@ -517,12 +544,15 @@ def _tensor_index_names_from_node(node: Any) -> tuple[str, ...]:
             out.append(str(getattr(ch.children[0], "value", "")))
     return tuple(out)
 
+
 def _is_riemann_family_node(node: Any) -> bool:
     fam = repr(indexed_identity_family_signature(node)).lower()
     return "riemann" in fam or "bianchi" in fam
 
+
 def _riemann_bianchi_sum_signature(node: Any) -> tuple[Any, ...] | None:
     from .semantic_core import SemanticNode
+
     if not isinstance(node, SemanticNode) or node.kind != "indexed_add":
         return None
     leaves = [ch for ch in node.children if isinstance(ch, SemanticNode) and ch.kind == "indexed_tensor"]
@@ -550,6 +580,7 @@ def _riemann_bianchi_sum_signature(node: Any) -> tuple[Any, ...] | None:
             return ("riemann_bianchi_sum", names[0], variances[0], 3)
     return None
 
+
 def indexed_identity_rewrite_signatures(node: Any, *, rounds: int = 4) -> tuple[tuple[Any, ...], ...]:
     sigs = [indexed_graph_family_signature(node, rounds=rounds)]
     specials = [
@@ -572,6 +603,7 @@ def indexed_identity_rewrite_signatures(node: Any, *, rounds: int = 4) -> tuple[
 
 def _flatten_indexed_add_terms(node: Any) -> tuple[Any, ...]:
     from .semantic_core import SemanticNode
+
     if not isinstance(node, SemanticNode):
         return tuple()
     if node.kind != "indexed_add":
@@ -583,6 +615,7 @@ def _flatten_indexed_add_terms(node: Any) -> tuple[Any, ...]:
         else:
             out.append(ch)
     return tuple(out)
+
 
 def _leaf_tensor_family(node: Any) -> str:
     sig = indexed_identity_family_signature(node)
@@ -605,8 +638,10 @@ def _leaf_tensor_family(node: Any) -> str:
         return "metric"
     return ""
 
+
 def _weyl_tracefree_signature(node: Any) -> tuple[Any, ...] | None:
     from .semantic_core import SemanticNode
+
     if not isinstance(node, SemanticNode) or node.kind != "indexed_tensor" or _leaf_tensor_family(node) != "weyl":
         return None
     counts = {}
@@ -616,8 +651,10 @@ def _weyl_tracefree_signature(node: Any) -> tuple[Any, ...] | None:
         return ("weyl_tracefree", node.value, node.metadata.get("variance_spec"))
     return None
 
+
 def _ricci_symmetry_signature(node: Any) -> tuple[Any, ...] | None:
     from .semantic_core import SemanticNode
+
     if not isinstance(node, SemanticNode) or node.kind != "indexed_tensor" or _leaf_tensor_family(node) != "ricci":
         return None
     names = _tensor_index_names_from_node(node)
@@ -625,8 +662,10 @@ def _ricci_symmetry_signature(node: Any) -> tuple[Any, ...] | None:
         return None
     return ("ricci_symmetric", node.value, frozenset(names), node.metadata.get("variance_spec"))
 
+
 def _metric_trace_signature(node: Any) -> tuple[Any, ...] | None:
     from .semantic_core import SemanticNode
+
     if not isinstance(node, SemanticNode) or node.kind != "indexed_tensor_product":
         return None
     leaves = [ch for ch in node.children if isinstance(ch, SemanticNode) and ch.kind == "indexed_tensor"]
@@ -642,8 +681,10 @@ def _metric_trace_signature(node: Any) -> tuple[Any, ...] | None:
         return None
     return ("metric_trace", other.value, other.metadata.get("variance_spec"), len(shared))
 
+
 def _epsilon_delta_signature(node: Any) -> tuple[Any, ...] | None:
     from .semantic_core import SemanticNode
+
     if not isinstance(node, SemanticNode) or node.kind != "indexed_tensor_product":
         return None
     leaves = [ch for ch in node.children if isinstance(ch, SemanticNode) and ch.kind == "indexed_tensor"]
@@ -652,13 +693,17 @@ def _epsilon_delta_signature(node: Any) -> tuple[Any, ...] | None:
     fams = [_leaf_tensor_family(ch) for ch in leaves]
     if "epsilon" not in fams or "delta" not in fams:
         return None
-    return ("epsilon_delta",
-            tuple(sorted(ch.value for i, ch in enumerate(leaves) if fams[i] == "epsilon")),
-            tuple(sorted(ch.value for i, ch in enumerate(leaves) if fams[i] == "delta")),
-            len(leaves))
+    return (
+        "epsilon_delta",
+        tuple(sorted(ch.value for i, ch in enumerate(leaves) if fams[i] == "epsilon")),
+        tuple(sorted(ch.value for i, ch in enumerate(leaves) if fams[i] == "delta")),
+        len(leaves),
+    )
+
 
 def _metric_raise_lower_signature(node: Any) -> tuple[Any, ...] | None:
     from .semantic_core import SemanticNode
+
     if not isinstance(node, SemanticNode) or node.kind != "indexed_tensor_product":
         return None
     leaves = [ch for ch in node.children if isinstance(ch, SemanticNode) and ch.kind == "indexed_tensor"]
@@ -676,28 +721,44 @@ def _metric_raise_lower_signature(node: Any) -> tuple[Any, ...] | None:
     ovars = "".join(v for v, _ in [child.value for child in other.children if isinstance(child.value, tuple)])
     return ("metric_raise_lower", metric.value, mvars, other.value, ovars, len(shared))
 
+
 def _riemann_pair_exchange_signature(node: Any) -> tuple[Any, ...] | None:
     from .semantic_core import SemanticNode
+
     if not isinstance(node, SemanticNode) or node.kind != "indexed_tensor" or _leaf_tensor_family(node) != "riemann":
         return None
     names = _tensor_index_names_from_node(node)
     if len(names) != 4:
         return None
     a, b, c, d = names
-    return ("riemann_pair_family", node.value, frozenset({(a,b,c,d),(c,d,a,b)}), node.metadata.get("variance_spec"))
+    return (
+        "riemann_pair_family",
+        node.value,
+        frozenset({(a, b, c, d), (c, d, a, b)}),
+        node.metadata.get("variance_spec"),
+    )
+
 
 def _riemann_antisym_pair_signature(node: Any) -> tuple[Any, ...] | None:
     from .semantic_core import SemanticNode
+
     if not isinstance(node, SemanticNode) or node.kind != "indexed_tensor" or _leaf_tensor_family(node) != "riemann":
         return None
     names = _tensor_index_names_from_node(node)
     if len(names) != 4:
         return None
     a, b, c, d = names
-    return ("riemann_antisym_family", node.value, frozenset({(a,b,c,d),(b,a,c,d),(a,b,d,c)}), node.metadata.get("variance_spec"))
+    return (
+        "riemann_antisym_family",
+        node.value,
+        frozenset({(a, b, c, d), (b, a, c, d), (a, b, d, c)}),
+        node.metadata.get("variance_spec"),
+    )
+
 
 def _ricci_metric_sum_signature(node: Any) -> tuple[Any, ...] | None:
     from .semantic_core import SemanticNode
+
     if not isinstance(node, SemanticNode) or node.kind != "indexed_add":
         return None
     leaves = [ch for ch in _flatten_indexed_add_terms(node) if hasattr(ch, "kind")]

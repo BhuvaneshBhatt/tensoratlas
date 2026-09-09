@@ -3,16 +3,16 @@ import random
 import sympy as sp
 
 from tensoratlas import (
+    IndexedTensor,
     TensorField,
     TensorObject,
-    coordinate_chart,
     alpha_rename_dummies,
+    coordinate_chart,
     indexed_equal,
     indexed_signature,
+    indices,
     normalize_indexed_expression,
     to_indexed_tensor_form,
-    indices,
-    IndexedTensor,
 )
 
 

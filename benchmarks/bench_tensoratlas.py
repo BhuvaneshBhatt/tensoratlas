@@ -28,10 +28,12 @@ def main() -> None:
         vector.divergence()
     elapsed_calculus = time.perf_counter() - start
 
-    print({
-        "coordinate_roundtrips_s": round(elapsed_roundtrip, 4),
-        "calculus_ops_s": round(elapsed_calculus, 4),
-    })
+    print(
+        {
+            "coordinate_roundtrips_s": round(elapsed_roundtrip, 4),
+            "calculus_ops_s": round(elapsed_calculus, 4),
+        }
+    )
 
 
 if __name__ == "__main__":

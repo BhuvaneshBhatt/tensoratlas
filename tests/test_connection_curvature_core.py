@@ -115,8 +115,12 @@ def test_curvature_decomposition_is_dimension_aware_and_weyl_zero_below_four():
 
 
 def test_convention_conversion_applies_sign_and_slot_order():
-    source = CurvatureConventionPolicy(name="source", commutator_sign=1, riemann_slot_order=("up", "down1", "down2", "down3"))
-    target = CurvatureConventionPolicy(name="target", commutator_sign=-1, riemann_slot_order=("down1", "up", "down2", "down3"))
+    source = CurvatureConventionPolicy(
+        name="source", commutator_sign=1, riemann_slot_order=("up", "down1", "down2", "down3")
+    )
+    target = CurvatureConventionPolicy(
+        name="target", commutator_sign=-1, riemann_slot_order=("down1", "up", "down2", "down3")
+    )
     reg = declaration_registry().declare_manifold("M", 4).declare_bundle("TM", "M")
     reg = reg.declare_curvature_policy(source).declare_curvature_policy(target)
     reg = reg.declare_connection("D", "TM", curvature_policy="source")

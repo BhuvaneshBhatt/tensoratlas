@@ -6,6 +6,11 @@ from .coordinate_calculus import coordinate_calculus_workflow
 from .differential_forms import differential_forms_workflow
 from .electromagnetism import electromagnetic_workflow
 from .geometric_algebra import geometric_algebra_workflow
+from .physical_tensors import (
+    physical_tensor_workflow,
+    quadrupole_moment_disk_example,
+    stress_strain_stiffness_example,
+)
 from .relativity import flrw_workflow, schwarzschild_workflow, two_sphere_workflow
 from .tensor_theory import (
     basis_change_example,
@@ -18,11 +23,6 @@ from .tensor_theory import (
     tensor_product_contraction_example,
     tensor_theory_workflow,
     vector_covector_pairing_example,
-)
-from .physical_tensors import (
-    physical_tensor_workflow,
-    quadrupole_moment_disk_example,
-    stress_strain_stiffness_example,
 )
 
 __all__ = [
@@ -56,26 +56,25 @@ from .usability import (
     tensor_array_usability_example,
     usability_workflow_examples,
 )
-
 from .visualizations import (
     plot_basis_change,
+    plot_canonicalization_tree,
+    plot_contraction_diagram,
     plot_contravariant_covariant_scaling,
     plot_covector_level_sets,
+    plot_curvature_on_sphere,
+    plot_differential_form_visual,
     plot_dual_basis,
     plot_metric_unit_ellipse,
-    plot_raising_lowering,
-    plot_tensor_product_heatmap,
-    plot_contraction_diagram,
-    plot_vector_field_transformation,
-    plot_differential_form_visual,
     plot_pullback_grid,
-    plot_curvature_on_sphere,
-    plot_sphere_geodesic,
-    plot_stress_element,
-    plot_strain_deformation,
     plot_quadrupole_density,
+    plot_raising_lowering,
     plot_rotor_rotation,
-    plot_canonicalization_tree,
+    plot_sphere_geodesic,
+    plot_strain_deformation,
+    plot_stress_element,
+    plot_tensor_product_heatmap,
+    plot_vector_field_transformation,
     visualization_workflow,
 )
 

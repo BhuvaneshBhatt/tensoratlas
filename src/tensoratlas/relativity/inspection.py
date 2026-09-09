@@ -43,7 +43,12 @@ def nonzero_components(array: Any, *, simplify: bool | Callable[[Any], Any] = Tr
     return out
 
 
-def nonzero_christoffel(metric: MetricModel | sp.Matrix, coordinates: Iterable[Any] | None = None, *, simplify: bool | Callable[[Any], Any] = True) -> dict[tuple[int, ...], Any]:
+def nonzero_christoffel(
+    metric: MetricModel | sp.Matrix,
+    coordinates: Iterable[Any] | None = None,
+    *,
+    simplify: bool | Callable[[Any], Any] = True,
+) -> dict[tuple[int, ...], Any]:
     """Return nonzero Christoffel symbols keyed by ``(upper, first, second)``.
 
     This helper computes the dense Christoffel table and then filters nonzero
@@ -52,7 +57,12 @@ def nonzero_christoffel(metric: MetricModel | sp.Matrix, coordinates: Iterable[A
     return nonzero_components(christoffel_symbols(metric, coordinates, simplify=simplify), simplify=simplify)
 
 
-def nonzero_riemann(metric: MetricModel | sp.Matrix, coordinates: Iterable[Any] | None = None, *, simplify: bool | Callable[[Any], Any] = True) -> dict[tuple[int, ...], Any]:
+def nonzero_riemann(
+    metric: MetricModel | sp.Matrix,
+    coordinates: Iterable[Any] | None = None,
+    *,
+    simplify: bool | Callable[[Any], Any] = True,
+) -> dict[tuple[int, ...], Any]:
     """Return nonzero Riemann components keyed by ``(upper, lower, first, second)``.
 
     This helper computes the dense Riemann tensor and then filters nonzero
@@ -62,7 +72,12 @@ def nonzero_riemann(metric: MetricModel | sp.Matrix, coordinates: Iterable[Any] 
     return nonzero_components(riemann_tensor(metric, coordinates, simplify=simplify), simplify=simplify)
 
 
-def nonzero_ricci(metric: MetricModel | sp.Matrix, coordinates: Iterable[Any] | None = None, *, simplify: bool | Callable[[Any], Any] = True) -> dict[tuple[int, ...], Any]:
+def nonzero_ricci(
+    metric: MetricModel | sp.Matrix,
+    coordinates: Iterable[Any] | None = None,
+    *,
+    simplify: bool | Callable[[Any], Any] = True,
+) -> dict[tuple[int, ...], Any]:
     """Return nonzero Ricci components keyed by ``(first, second)``.
 
     This helper computes the dense Ricci tensor and then filters nonzero
@@ -72,7 +87,12 @@ def nonzero_ricci(metric: MetricModel | sp.Matrix, coordinates: Iterable[Any] | 
     return nonzero_components(ricci_tensor(metric, coordinates, simplify=simplify), simplify=simplify)
 
 
-def nonzero_einstein(metric: MetricModel | sp.Matrix, coordinates: Iterable[Any] | None = None, *, simplify: bool | Callable[[Any], Any] = True) -> dict[tuple[int, ...], Any]:
+def nonzero_einstein(
+    metric: MetricModel | sp.Matrix,
+    coordinates: Iterable[Any] | None = None,
+    *,
+    simplify: bool | Callable[[Any], Any] = True,
+) -> dict[tuple[int, ...], Any]:
     """Return nonzero Einstein-tensor components keyed by ``(first, second)``.
 
     This helper computes the dense Einstein tensor and then filters nonzero

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -8,9 +7,9 @@ import sympy as sp
 
 from .conflict_priority_geometry_engine import PriorityRewriteRule, conflict_aware_priority_reduce
 from .geometry_models import (
+    GeometryModel,
     SymbolicConnection,
     SymbolicCurvatureHierarchy,
-    GeometryModel,
     build_geometry_model,
     transport_geometry_model,
 )
@@ -118,6 +117,7 @@ def _apply_curvature_family(terms):
         if not isinstance(obj, GeometryModel):
             return None
         return _curvature_key(obj.curvature)
+
     return _geometry_orbit_reduce(terms, key, 2)
 
 
@@ -126,9 +126,30 @@ def _apply_geometry_model_family(terms):
 
 
 GEOMETRY_REWRITE_RULES: tuple[PriorityRewriteRule, ...] = (
-    PriorityRewriteRule("rewrite_symbolic_connection_family", "geometry_connection", 100, ("geometry", "connection", 1), _apply_connection_family, {"family_set": "geometry"}),
-    PriorityRewriteRule("rewrite_symbolic_curvature_family", "geometry_curvature", 90, ("geometry", "curvature", 2), _apply_curvature_family, {"family_set": "geometry"}),
-    PriorityRewriteRule("rewrite_geometry_model_family", "geometry_model", 80, ("geometry", "model", 3), _apply_geometry_model_family, {"family_set": "geometry"}),
+    PriorityRewriteRule(
+        "rewrite_symbolic_connection_family",
+        "geometry_connection",
+        100,
+        ("geometry", "connection", 1),
+        _apply_connection_family,
+        {"family_set": "geometry"},
+    ),
+    PriorityRewriteRule(
+        "rewrite_symbolic_curvature_family",
+        "geometry_curvature",
+        90,
+        ("geometry", "curvature", 2),
+        _apply_curvature_family,
+        {"family_set": "geometry"},
+    ),
+    PriorityRewriteRule(
+        "rewrite_geometry_model_family",
+        "geometry_model",
+        80,
+        ("geometry", "model", 3),
+        _apply_geometry_model_family,
+        {"family_set": "geometry"},
+    ),
 )
 
 
@@ -146,7 +167,15 @@ def rewrite_geometry_model(expr_or_terms: Any) -> GeometryRewriteReport:
     )
 
 
-def build_active_curvature_relations(chart, *, riemann_name: str = "Riemann", ricci_name: str = "Ricci", scalar_name: str = "ScalarCurvature", weyl_name: str = "Weyl", einstein_name: str = "Einstein") -> CurvatureRelationReport:
+def build_active_curvature_relations(
+    chart,
+    *,
+    riemann_name: str = "Riemann",
+    ricci_name: str = "Ricci",
+    scalar_name: str = "ScalarCurvature",
+    weyl_name: str = "Weyl",
+    einstein_name: str = "Einstein",
+) -> CurvatureRelationReport:
     dim = chart.dimension
     relations = {
         "riemann_to_ricci": f"{ricci_name}[ab] := contraction of {riemann_name}[acbd]",
@@ -164,7 +193,9 @@ def build_active_curvature_relations(chart, *, riemann_name: str = "Riemann", ri
     )
 
 
-def transport_derived_geometry_explicit(geometry: GeometryModel, *, target_chart_name: str) -> DerivedGeometryTransportReport:
+def transport_derived_geometry_explicit(
+    geometry: GeometryModel, *, target_chart_name: str
+) -> DerivedGeometryTransportReport:
     moved = transport_geometry_model(geometry, target_chart_name=target_chart_name)
     rel = build_active_curvature_relations(
         type("ChartStub", (), {"dimension": moved.connection.dimension})(),

@@ -4,13 +4,13 @@ import pytest
 
 from tensoratlas.core.components import CoordinateSystem
 from tensoratlas.core.coordinate_tools import CoordinateMap
+from tensoratlas.core.field_transformations import transform_scalar_field, transform_tensor_density
+from tensoratlas.core.indices import IndexType
 from tensoratlas.core.manifolds import Manifold, TensorKernelError
 from tensoratlas.core.permutation_group_backend import Permutation, PermutationGroup
 from tensoratlas.core.tensor_expr import TensorFactor, TensorTerm
 from tensoratlas.core.tensor_heads import TensorHead
-from tensoratlas.core.indices import IndexType
 from tensoratlas.core.tensor_monomial_encoding import canonicalize_repeated_factors, encode_tensor_monomial
-from tensoratlas.core.field_transformations import transform_scalar_field, transform_tensor_density
 
 
 def test_coordinate_map_reuses_coordinate_symbols_for_jacobian():

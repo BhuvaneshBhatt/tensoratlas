@@ -3,22 +3,22 @@ from __future__ import annotations
 import sympy as sp
 
 from tensoratlas import (
-    coordinate_chart,
     ScalarField,
     VectorField,
-    manifold,
     chart_definition,
-    tangent_bundle,
+    coordinate_chart,
     cotangent_bundle,
-    riemannian_metric_from_chart,
-    levi_civita_connection,
     frame_definition,
-    geometry_covariant_derivative_operator,
-    geometry_exterior_derivative_operator,
-    geometry_lie_derivative_operator,
+    geom_covariant_op,
+    geom_exterior_op,
+    geom_lie_op,
     geometry_summary,
+    levi_civita_connection,
+    manifold,
+    riemannian_metric_from_chart,
+    tangent_bundle,
 )
-from tensoratlas.basis import tangent_basis, orthonormal_tangent_basis
+from tensoratlas.basis import orthonormal_tangent_basis, tangent_basis
 from tensoratlas.normal_forms import tnf_column_from_entries
 
 
@@ -58,9 +58,9 @@ def test_geometry_differential_operators_dispatch():
     scalar = ScalarField(polar, r**2 * sp.sin(theta))
     vector = VectorField(polar, tnf_column_from_entries([r, 0]), "contravariant")
 
-    nabla = geometry_covariant_derivative_operator()
-    ext = geometry_exterior_derivative_operator()
-    lie = geometry_lie_derivative_operator()
+    nabla = geom_covariant_op()
+    ext = geom_exterior_op()
+    lie = geom_lie_op()
 
     grad_like = nabla.apply(scalar)
     two_form_seed = ext.apply(scalar)

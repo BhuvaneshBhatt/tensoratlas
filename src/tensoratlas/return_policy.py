@@ -13,16 +13,38 @@ class PublicReturnPolicy:
 
 
 _PUBLIC_RETURN_POLICIES: dict[str, PublicReturnPolicy] = {
-    "CoordinateChart.metric": PublicReturnPolicy("CoordinateChart.metric", "sympy", "CoordinateChart.metric_tnf", "Public chart metric accessor returns a SymPy matrix."),
-    "CoordinateChart.metric_tnf": PublicReturnPolicy("CoordinateChart.metric_tnf", "tnf", "CoordinateChart.metric", "Internal/native chart metric accessor returns TNFMatrix."),
-    "CoordinateChart.inverse_metric": PublicReturnPolicy("CoordinateChart.inverse_metric", "sympy", "CoordinateChart.inverse_metric_tnf"),
-    "CoordinateChart.inverse_metric_tnf": PublicReturnPolicy("CoordinateChart.inverse_metric_tnf", "tnf", "CoordinateChart.inverse_metric"),
+    "CoordinateChart.metric": PublicReturnPolicy(
+        "CoordinateChart.metric",
+        "sympy",
+        "CoordinateChart.metric_tnf",
+        "Public chart metric accessor returns a SymPy matrix.",
+    ),
+    "CoordinateChart.metric_tnf": PublicReturnPolicy(
+        "CoordinateChart.metric_tnf",
+        "tnf",
+        "CoordinateChart.metric",
+        "Internal/native chart metric accessor returns TNFMatrix.",
+    ),
+    "CoordinateChart.inverse_metric": PublicReturnPolicy(
+        "CoordinateChart.inverse_metric", "sympy", "CoordinateChart.inverse_metric_tnf"
+    ),
+    "CoordinateChart.inverse_metric_tnf": PublicReturnPolicy(
+        "CoordinateChart.inverse_metric_tnf", "tnf", "CoordinateChart.inverse_metric"
+    ),
     "CoordinateMap.jacobian": PublicReturnPolicy("CoordinateMap.jacobian", "sympy", "CoordinateMap.jacobian_tnf"),
     "CoordinateMap.jacobian_tnf": PublicReturnPolicy("CoordinateMap.jacobian_tnf", "tnf", "CoordinateMap.jacobian"),
-    "CoordinateMap.inverse_jacobian": PublicReturnPolicy("CoordinateMap.inverse_jacobian", "sympy", "CoordinateMap.inverse_jacobian_tnf"),
-    "CoordinateMap.inverse_jacobian_tnf": PublicReturnPolicy("CoordinateMap.inverse_jacobian_tnf", "tnf", "CoordinateMap.inverse_jacobian"),
-    "basis_transformation_matrix": PublicReturnPolicy("basis_transformation_matrix", "sympy", "basis_transformation_matrix_tnf"),
-    "basis_transformation_matrix_tnf": PublicReturnPolicy("basis_transformation_matrix_tnf", "tnf", "basis_transformation_matrix"),
+    "CoordinateMap.inverse_jacobian": PublicReturnPolicy(
+        "CoordinateMap.inverse_jacobian", "sympy", "CoordinateMap.inverse_jacobian_tnf"
+    ),
+    "CoordinateMap.inverse_jacobian_tnf": PublicReturnPolicy(
+        "CoordinateMap.inverse_jacobian_tnf", "tnf", "CoordinateMap.inverse_jacobian"
+    ),
+    "basis_transformation_matrix": PublicReturnPolicy(
+        "basis_transformation_matrix", "sympy", "basis_transformation_matrix_tnf"
+    ),
+    "basis_transformation_matrix_tnf": PublicReturnPolicy(
+        "basis_transformation_matrix_tnf", "tnf", "basis_transformation_matrix"
+    ),
     "frame_to_chart_matrix": PublicReturnPolicy("frame_to_chart_matrix", "sympy", "frame_to_chart_matrix_tnf"),
     "frame_to_chart_matrix_tnf": PublicReturnPolicy("frame_to_chart_matrix_tnf", "tnf", "frame_to_chart_matrix"),
     "chart_to_frame_matrix": PublicReturnPolicy("chart_to_frame_matrix", "sympy", "chart_to_frame_matrix_tnf"),
@@ -31,7 +53,9 @@ _PUBLIC_RETURN_POLICIES: dict[str, PublicReturnPolicy] = {
     "frame_metric_tnf": PublicReturnPolicy("frame_metric_tnf", "tnf", "frame_metric"),
     "gram_schmidt_frame": PublicReturnPolicy("gram_schmidt_frame", "sympy", "gram_schmidt_frame_tnf"),
     "gram_schmidt_frame_tnf": PublicReturnPolicy("gram_schmidt_frame_tnf", "tnf", "gram_schmidt_frame"),
-    "transform_coordinates": PublicReturnPolicy("transform_coordinates", "sympy", None, "Point-transform convenience API returns a SymPy column matrix."),
+    "transform_coordinates": PublicReturnPolicy(
+        "transform_coordinates", "sympy", None, "Point-transform convenience API returns a SymPy column matrix."
+    ),
 }
 
 

@@ -1,12 +1,12 @@
 import sympy as sp
 
 from tensoratlas.core import (
-    coordinate_domain_assumptions,
-    coordinate_map_between,
     complete_coordinate_metadata,
     coordinate_curl,
+    coordinate_domain_assumptions,
     coordinate_hessian,
     coordinate_laplacian,
+    coordinate_map_between,
     coordinate_to_physical_vector,
     list_standard_coordinates,
     physical_curl,

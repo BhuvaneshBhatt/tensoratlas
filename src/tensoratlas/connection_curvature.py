@@ -17,7 +17,6 @@ from .tensor_expr_canonicalization import (
     canonicalize_tensor_expr,
 )
 
-
 _CURVATURE_NAMES = {
     "Riemann": "Riemann",
     "Ricci": "Ricci",
@@ -111,7 +110,7 @@ def _has_tensor(registry: DeclarationRegistry, name: str) -> bool:
 def ensure_connection_curvature_declarations(registry: DeclarationRegistry, connection: str) -> DeclarationRegistry:
     """Declare standard curvature/torsion/nonmetricity tensor heads for a connection.
 
-    The function is deliberately additive and idempotent: existing declarations
+    The function is additive and idempotent: existing declarations
     are left untouched.  It gives the central TensorExpr canonicalizer enough
     slot-symmetry and variance data to handle curvature expressions without
     curvature-specific ad hoc keys.
@@ -135,7 +134,11 @@ def ensure_connection_curvature_declarations(registry: DeclarationRegistry, conn
 
     ricci = _tensor_name("Ricci", connection)
     if not _has_tensor(reg, ricci):
-        syms = (TensorSymmetryDeclaration("symmetric", (0, 1)),) if conn.is_torsion_free() and conn.is_metric_compatible() else ()
+        syms = (
+            (TensorSymmetryDeclaration("symmetric", (0, 1)),)
+            if conn.is_torsion_free() and conn.is_metric_compatible()
+            else ()
+        )
         reg = reg.declare_tensor(ricci, (bundle, bundle), (cov, cov), symmetries=syms, role="ricci_curvature")
 
     for family, role in (("Weyl", "weyl_curvature"),):
@@ -152,7 +155,11 @@ def ensure_connection_curvature_declarations(registry: DeclarationRegistry, conn
     for family, role in (("Schouten", "schouten_tensor"), ("Einstein", "einstein_tensor")):
         name = _tensor_name(family, connection)
         if not _has_tensor(reg, name):
-            syms = (TensorSymmetryDeclaration("symmetric", (0, 1)),) if conn.is_torsion_free() and conn.is_metric_compatible() else ()
+            syms = (
+                (TensorSymmetryDeclaration("symmetric", (0, 1)),)
+                if conn.is_torsion_free() and conn.is_metric_compatible()
+                else ()
+            )
             reg = reg.declare_tensor(name, (bundle, bundle), (cov, cov), symmetries=syms, role=role)
 
     torsion = _tensor_name("Torsion", connection)
@@ -193,7 +200,9 @@ def _policy(registry: DeclarationRegistry, connection: str) -> CurvatureConventi
     return registry.curvature_policies[conn.curvature_policy]
 
 
-def curvature_tensor_expr(family: str, registry: DeclarationRegistry, connection: str, indices: Sequence[Any] = ()) -> TensorExpr:
+def curvature_tensor_expr(
+    family: str, registry: DeclarationRegistry, connection: str, indices: Sequence[Any] = ()
+) -> TensorExpr:
     reg = ensure_connection_curvature_declarations(registry, connection)
     dim = _dimension(reg, connection)
     policy = _policy(reg, connection)
@@ -258,7 +267,9 @@ def nonmetricity_tensor_expr(registry: DeclarationRegistry, connection: str, ind
     )
 
 
-def covariant_derivative_tensor_expr(registry: DeclarationRegistry, connection: str, derivative_index: Any, operand: TensorExpr) -> TensorExpr:
+def covariant_derivative_tensor_expr(
+    registry: DeclarationRegistry, connection: str, derivative_index: Any, operand: TensorExpr
+) -> TensorExpr:
     return covariant_derivative_ir(operand, index=derivative_index, connection=connection)
 
 
@@ -287,9 +298,15 @@ def second_bianchi_identity_ir(registry: DeclarationRegistry, connection: str, i
     e, a, b, c, d = tuple(indices)
     return ir_node(
         "add",
-        covariant_derivative_tensor_expr(registry, connection, e, riemann_tensor_expr(registry, connection, (a, b, c, d))),
-        covariant_derivative_tensor_expr(registry, connection, c, riemann_tensor_expr(registry, connection, (a, b, d, e))),
-        covariant_derivative_tensor_expr(registry, connection, d, riemann_tensor_expr(registry, connection, (a, b, e, c))),
+        covariant_derivative_tensor_expr(
+            registry, connection, e, riemann_tensor_expr(registry, connection, (a, b, c, d))
+        ),
+        covariant_derivative_tensor_expr(
+            registry, connection, c, riemann_tensor_expr(registry, connection, (a, b, d, e))
+        ),
+        covariant_derivative_tensor_expr(
+            registry, connection, d, riemann_tensor_expr(registry, connection, (a, b, e, c))
+        ),
         identity="second_bianchi",
         connection=connection,
         provenance={"origin": "connection_curvature"},
@@ -297,11 +314,17 @@ def second_bianchi_identity_ir(registry: DeclarationRegistry, connection: str, i
 
 
 def torsion_identity_ir(registry: DeclarationRegistry, connection: str, indices: Sequence[Any]) -> TensorExpr:
-    return torsion_tensor_expr(registry, connection, indices).with_metadata(identity="torsion_free" if registry.require_connection(connection).is_torsion_free() else "torsion")
+    return torsion_tensor_expr(registry, connection, indices).with_metadata(
+        identity="torsion_free" if registry.require_connection(connection).is_torsion_free() else "torsion"
+    )
 
 
 def nonmetricity_identity_ir(registry: DeclarationRegistry, connection: str, indices: Sequence[Any]) -> TensorExpr:
-    return nonmetricity_tensor_expr(registry, connection, indices).with_metadata(identity="metric_compatibility" if registry.require_connection(connection).is_metric_compatible() else "nonmetricity")
+    return nonmetricity_tensor_expr(registry, connection, indices).with_metadata(
+        identity="metric_compatibility"
+        if registry.require_connection(connection).is_metric_compatible()
+        else "nonmetricity"
+    )
 
 
 def covariant_derivative_commutator_ir(
@@ -378,7 +401,7 @@ def expand_covariant_derivative_commutator(ir: TensorExpr, registry: Declaration
 def curvature_decomposition_ir(registry: DeclarationRegistry, connection: str, indices: Sequence[Any]) -> TensorExpr:
     """Return a dimension-aware symbolic Riemann decomposition.
 
-    The result is intentionally a TensorExpr expression rather than a rendered
+    The result is a TensorExpr expression rather than a rendered
     formula so it can be passed through the central canonicalizer.  The payload
     records the standard formula family:
       n >= 4: Riemann = Weyl + Schouten wedge metric
@@ -450,7 +473,9 @@ def _same_second_bianchi_terms(children: Sequence[TensorExpr]) -> bool:
     return all(_is_curvature_family(inner, "Riemann") for inner in inners)
 
 
-def reduce_connection_curvature_identities(ir: TensorExpr, registry: DeclarationRegistry) -> tuple[TensorExpr, tuple[str, ...]]:
+def reduce_connection_curvature_identities(
+    ir: TensorExpr, registry: DeclarationRegistry
+) -> tuple[TensorExpr, tuple[str, ...]]:
     """Apply executable connection/curvature identities before canonicalization."""
 
     applied: list[str] = []
@@ -486,7 +511,11 @@ def reduce_connection_curvature_identities(ir: TensorExpr, registry: Declaration
             child = cur.children[0]
             if child.kind == "indexed_tensor" and child.payload in registry.metrics:
                 conn_name = cur.metadata.get("connection")
-                if isinstance(conn_name, str) and conn_name in registry.connections and registry.connections[conn_name].is_metric_compatible():
+                if (
+                    isinstance(conn_name, str)
+                    and conn_name in registry.connections
+                    and registry.connections[conn_name].is_metric_compatible()
+                ):
                     applied.append("metric_compatibility_covariant_derivative")
                     return ir_node("zero", identity="metric_compatibility", connection=conn_name)
         if cur.kind == "covariant_derivative_commutator":
@@ -541,13 +570,30 @@ def convert_curvature_convention_ir(
         sign_factor = -1
         md["coefficient"] = sp.sympify(md.get("coefficient", 1)) * sign_factor
     permutation: tuple[int, ...] | None = None
-    if indices and source.riemann_slot_order != target.riemann_slot_order and len(indices) == len(source.riemann_slot_order) == len(target.riemann_slot_order):
+    if (
+        indices
+        and source.riemann_slot_order != target.riemann_slot_order
+        and len(indices) == len(source.riemann_slot_order) == len(target.riemann_slot_order)
+    ):
         source_positions = {slot: pos for pos, slot in enumerate(source.riemann_slot_order)}
         permutation = tuple(source_positions[slot] for slot in target.riemann_slot_order)
         md["indices"] = tuple(indices[pos] for pos in permutation)
         md["riemann_slot_order"] = target.riemann_slot_order
     md["convention"] = target.name
-    converted = TensorExpr(ir.kind, ir.payload, ir.children, md, ir.provenance.append("curvature_convention_conversion", source="connection_curvature", before_key=canonical_ir_key(ir), after_key=None, source_policy=source.name, target_policy=target.name))
+    converted = TensorExpr(
+        ir.kind,
+        ir.payload,
+        ir.children,
+        md,
+        ir.provenance.append(
+            "curvature_convention_conversion",
+            source="connection_curvature",
+            before_key=canonical_ir_key(ir),
+            after_key=None,
+            source_policy=source.name,
+            target_policy=target.name,
+        ),
+    )
     return ConventionConversionReport(ir, converted, source.name, target.name, sign_factor, permutation)
 
 

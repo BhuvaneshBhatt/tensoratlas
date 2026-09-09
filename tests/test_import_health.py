@@ -9,10 +9,7 @@ import time
 
 import pytest
 
-
-_PUBLIC_MODULES = tuple(
-    sorted(module.name for module in pkgutil.iter_modules(["src/tensoratlas"]) if not module.ispkg)
-)
+_PUBLIC_MODULES = tuple(sorted(module.name for module in pkgutil.iter_modules(["src/tensoratlas"]) if not module.ispkg))
 
 
 def _run_python(script: str) -> str:
@@ -26,7 +23,7 @@ def _run_python(script: str) -> str:
 
 
 def test_package_root_import_is_lazy_and_cheap() -> None:
-    script = r'''
+    script = r"""
 import json, sys, time
 start = time.perf_counter()
 import tensoratlas
@@ -43,14 +40,14 @@ print(json.dumps({
         }
     ),
 }))
-'''
+"""
     data = json.loads(_run_python(script))
     assert data["elapsed"] < 0.5
     assert data["loaded_heavy"] == []
 
 
 def test_lazy_public_attribute_imports_only_owning_module() -> None:
-    script = r'''
+    script = r"""
 import json, sys
 import tensoratlas
 name = tensoratlas.TensorExpr.__name__
@@ -59,7 +56,7 @@ print(json.dumps({
     "semantic_ir_loaded": "tensoratlas.semantic_ir" in sys.modules,
     "curvature_normal_forms_loaded": "tensoratlas.curvature_normal_forms" in sys.modules,
 }))
-'''
+"""
     data = json.loads(_run_python(script))
     assert data["name"] in {"TensorExpr", "TensorExpr"}
     assert data["semantic_ir_loaded"] is True

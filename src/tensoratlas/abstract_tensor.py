@@ -7,27 +7,45 @@ from weakref import WeakKeyDictionary
 
 import sympy as sp
 from sympy.combinatorics.tensor_can import canonicalize as _canonicalize_perm
-from .canonical_keys import canonical_expr_fingerprint, canonical_named_aliases, canonical_sequence_key, structural_key
-from .semantic_core import canonical_semantic_form, semantic_ir
-
 from sympy.tensor.tensor import (
-    Tensor,
-    TensorHead as SymTensorHead,
-    TensorIndex as SymTensorIndex,
-    TensorIndexType as SymTensorIndexType,
-    TensorSymmetry as SymTensorSymmetry,
     TensAdd,
     TensMul,
+    Tensor,
     get_symmetric_group_sgs,
     tensor_indices,
 )
+from sympy.tensor.tensor import (
+    TensorHead as SymTensorHead,
+)
+from sympy.tensor.tensor import (
+    TensorIndex as SymTensorIndex,
+)
+from sympy.tensor.tensor import (
+    TensorIndexType as SymTensorIndexType,
+)
+from sympy.tensor.tensor import (
+    TensorSymmetry as SymTensorSymmetry,
+)
 
+from .canonical_keys import canonical_expr_fingerprint, canonical_named_aliases, canonical_sequence_key, structural_key
+from .semantic_core import canonical_semantic_form, semantic_ir
 
-
-_CANONICAL_SCALAR_MONOMIAL_CACHE: "OrderedDict[tuple[Any, ...], object]" = OrderedDict()
+_SCALAR_MONOMIAL_CACHE: "OrderedDict[tuple[Any, ...], object]" = OrderedDict()
 _INVARIANT_CATALOG_CACHE: "OrderedDict[tuple[Any, ...], object]" = OrderedDict()
-_INVARIANT_DESCRIPTOR_CACHE: "OrderedDict[tuple[Any, ...], object]" = OrderedDict()
+_INVARIANT_CACHE: "OrderedDict[tuple[Any, ...], object]" = OrderedDict()
 _CACHE_LIMIT = 256
+
+
+_EXPECTED_ALGEBRA_ERRORS = (
+    TypeError,
+    ValueError,
+    AttributeError,
+    KeyError,
+    IndexError,
+    ArithmeticError,
+    ImportError,
+    NotImplementedError,
+)
 
 
 def _bounded_cache_get(cache: OrderedDict, key):
@@ -43,6 +61,7 @@ def _bounded_cache_set(cache: OrderedDict, key, value):
     while len(cache) > _CACHE_LIMIT:
         cache.popitem(last=False)
     return value
+
 
 __all__ = [
     "AbstractTensorCanonicalizationError",
@@ -159,9 +178,6 @@ __all__ = [
 ]
 
 
-
-
-
 class AbstractTensorCanonicalizationError(ValueError):
     """Raised when an abstract tensor canonicalization request is malformed."""
 
@@ -225,8 +241,6 @@ class AbstractSimplificationReport:
     max_passes: int = 8
 
 
-
-
 @dataclass(frozen=True)
 class DifferentialCurvatureInvariantReductionReport:
     original_expr: object
@@ -236,6 +250,7 @@ class DifferentialCurvatureInvariantReductionReport:
     term_multiplicities: Mapping[str, object] = field(default_factory=dict)
     used_rules: tuple[str, ...] = tuple()
     dimension_used: int | sp.Expr | None = None
+
 
 @dataclass(frozen=True)
 class CurvatureInvariantReductionReport:
@@ -485,9 +500,7 @@ def abstract_tensor_head(
     symmetry_kind = "none"
     if young_shape is not None:
         if symmetry is not None:
-            raise AbstractTensorCanonicalizationError(
-                "Specify either symmetry or young_shape, not both."
-            )
+            raise AbstractTensorCanonicalizationError("Specify either symmetry or young_shape, not both.")
         tensor_symmetry = _shape_symmetry(young_shape)
         symmetry_kind = f"young:{tuple(int(v) for v in young_shape)}"
     elif isinstance(symmetry, SymTensorSymmetry):
@@ -503,16 +516,12 @@ def abstract_tensor_head(
         symmetry_kind = "antisymmetric"
     elif symmetry == "riemann":
         if len(index_types) != 4:
-            raise AbstractTensorCanonicalizationError(
-                "Riemann symmetry requires a rank-4 tensor head."
-            )
+            raise AbstractTensorCanonicalizationError("Riemann symmetry requires a rank-4 tensor head.")
         tensor_symmetry = _shape_symmetry((2, 2))
         symmetry_kind = "riemann"
     elif symmetry == "weyl":
         if len(index_types) != 4:
-            raise AbstractTensorCanonicalizationError(
-                "Weyl symmetry requires a rank-4 tensor head."
-            )
+            raise AbstractTensorCanonicalizationError("Weyl symmetry requires a rank-4 tensor head.")
         tensor_symmetry = _shape_symmetry((2, 2))
         symmetry_kind = "weyl"
     else:
@@ -555,7 +564,9 @@ def scalar_curvature_symbol(name: str = "R"):
     return sp.Symbol(name)
 
 
-def _permute_selected_slots(indices: Sequence[SymTensorIndex], slots: Sequence[int], permuted_positions: Sequence[int]) -> tuple[SymTensorIndex, ...]:
+def _permute_selected_slots(
+    indices: Sequence[SymTensorIndex], slots: Sequence[int], permuted_positions: Sequence[int]
+) -> tuple[SymTensorIndex, ...]:
     out = list(indices)
     for source_slot, target_slot in zip(slots, permuted_positions):
         out[source_slot] = indices[target_slot]
@@ -580,7 +591,11 @@ def _project_tensor_slots_once(expr, slots: Sequence[int], *, antisymmetric: boo
     if len(slots) < 2:
         return AbstractTensorExpr(current)
     if isinstance(current, (TensAdd, sp.Add)):
-        return AbstractTensorExpr(_build_sum([_project_tensor_slots_once(arg, slots, antisymmetric=antisymmetric).expr for arg in current.args]))
+        return AbstractTensorExpr(
+            _build_sum(
+                [_project_tensor_slots_once(arg, slots, antisymmetric=antisymmetric).expr for arg in current.args]
+            )
+        )
     if isinstance(current, (TensMul, sp.Mul)):
         coeff, rest = _term_coeff_and_rest(current)
         if isinstance(rest, (TensAdd, sp.Add)):
@@ -588,18 +603,23 @@ def _project_tensor_slots_once(expr, slots: Sequence[int], *, antisymmetric: boo
         factors = _factor_list(rest)
         tensor_positions = [i for i, factor in enumerate(factors) if isinstance(factor, Tensor)]
         if len(tensor_positions) != 1:
-            raise AbstractTensorCanonicalizationError("Slot projection on products currently expects exactly one tensor factor after scalar extraction.")
+            raise AbstractTensorCanonicalizationError(
+                "Slot projection on products currently expects exactly one tensor factor after scalar extraction."
+            )
         pos = tensor_positions[0]
         projected_factor = _project_tensor_slots_once(factors[pos], slots, antisymmetric=antisymmetric).expr
         factors[pos] = projected_factor
         return AbstractTensorExpr(coeff * _rebuild_product(factors))
     if not isinstance(current, Tensor):
-        raise AbstractTensorCanonicalizationError("Slot projection currently expects an abstract tensor expression built from tensor factors.")
+        raise AbstractTensorCanonicalizationError(
+            "Slot projection currently expects an abstract tensor expression built from tensor factors."
+        )
     if min(slots) < 0 or max(slots) >= len(tuple(current.get_indices())):
         raise AbstractTensorCanonicalizationError("Slot indices are out of range for this tensor rank.")
     if len(set(slots)) != len(slots):
         raise AbstractTensorCanonicalizationError("Slot indices must be distinct.")
     from itertools import permutations
+
     base_indices = tuple(current.get_indices())
     terms = []
     denom = sp.Integer(0)
@@ -632,7 +652,7 @@ def young_project_indices(expr, rows: Sequence[Sequence[int]]):
         column = tuple(row[col] for row in row_data if col < len(row))
         if len(column) >= 2:
             current = antisymmetrize_indices(current, column)
-    # Keep the classic Young-projector path intentionally non-recursive.  The
+    # Keep the classic Young-projector path non-recursive.  The
     # central TensorExpr canonicalizer now owns canonical reduction; calling the
     # old structural_simplify here can re-enter SymPy abstract tensor machinery
     # and hang under pytest instrumentation.
@@ -645,9 +665,9 @@ def as_abstract_tensor_expr(expr) -> AbstractTensorExpr:
     return AbstractTensorExpr(expr)
 
 
-
-
-def _new_dummy_index(index_type: IndexType | SymTensorIndexType, stem: str | None = None, *, up: bool = True) -> SymTensorIndex:
+def _new_dummy_index(
+    index_type: IndexType | SymTensorIndexType, stem: str | None = None, *, up: bool = True
+) -> SymTensorIndex:
     if isinstance(index_type, IndexType):
         base_stem = stem or (index_type.dummy_name or index_type.name[0].lower() or "d")
         itype = index_type.to_sympy()
@@ -655,7 +675,7 @@ def _new_dummy_index(index_type: IndexType | SymTensorIndexType, stem: str | Non
     else:
         itype = index_type
         type_name = str(index_type)
-        dummy_name = getattr(index_type, 'dummy_name', None)
+        dummy_name = getattr(index_type, "dummy_name", None)
         base_stem = stem or (dummy_name or type_name[0].lower() or "d")
         base_stem = dummy_name or base_stem
     created = tensor_indices(f"{base_stem}_0", itype)
@@ -680,7 +700,6 @@ def _replace_index(expr, old: SymTensorIndex, new: SymTensorIndex):
             out = out * _replace_index(arg, old, new)
         return out
     return expr
-
 
 
 def _rebuild_term(factors: Sequence[object]):
@@ -734,7 +753,7 @@ def _is_metric_factor(factor) -> bool:
         return False
     try:
         return factor.component == idx[0].tensor_index_type.metric == idx[1].tensor_index_type.metric
-    except Exception:
+    except _EXPECTED_ALGEBRA_ERRORS:
         return False
 
 
@@ -748,7 +767,7 @@ def _is_delta_factor(factor) -> bool:
         return False
     try:
         return factor.component == idx[0].tensor_index_type.delta == idx[1].tensor_index_type.delta
-    except Exception:
+    except _EXPECTED_ALGEBRA_ERRORS:
         return False
 
 
@@ -805,17 +824,37 @@ def build_contraction_plan(expr) -> AbstractContractionPlan:
             if _is_metric_factor(factor) or _is_delta_factor(factor):
                 left, right = tuple(factor.get_indices())
                 special_kind = "delta" if _is_delta_factor(factor) else "metric"
-                (delta_heads if special_kind == "delta" else metric_heads).append(_tensor_head_sort_key(factor.component))
+                (delta_heads if special_kind == "delta" else metric_heads).append(
+                    _tensor_head_sort_key(factor.component)
+                )
                 for oi, other in enumerate(factors):
                     if oi == pos or not isinstance(other, Tensor):
                         continue
                     for idx in other.get_indices():
                         if idx == -left:
-                            steps.append(AbstractContractionStep(special_kind, oi, idx.name, str(idx), str(right), _index_type_name(idx)))
+                            steps.append(
+                                AbstractContractionStep(
+                                    special_kind, oi, idx.name, str(idx), str(right), _index_type_name(idx)
+                                )
+                            )
                         elif idx == -right:
-                            steps.append(AbstractContractionStep(special_kind, oi, idx.name, str(idx), str(left), _index_type_name(idx)))
-    free_sigs = tuple(sorted((_abstract_index_partition_entry(idxs) for idxs in index_groups.values() if len(idxs) == 1), key=structural_key))
-    dummy_sigs = tuple(sorted((_abstract_index_partition_entry(idxs) for idxs in index_groups.values() if len(idxs) > 1), key=structural_key))
+                            steps.append(
+                                AbstractContractionStep(
+                                    special_kind, oi, idx.name, str(idx), str(left), _index_type_name(idx)
+                                )
+                            )
+    free_sigs = tuple(
+        sorted(
+            (_abstract_index_partition_entry(idxs) for idxs in index_groups.values() if len(idxs) == 1),
+            key=structural_key,
+        )
+    )
+    dummy_sigs = tuple(
+        sorted(
+            (_abstract_index_partition_entry(idxs) for idxs in index_groups.values() if len(idxs) > 1),
+            key=structural_key,
+        )
+    )
     return AbstractContractionPlan(
         steps=tuple(steps),
         free_indices=free_indices,
@@ -855,14 +894,18 @@ def execute_contraction_plan(expr, plan: AbstractContractionPlan | None = None, 
                 for oi, other in enumerate(list(factors)):
                     if oi == pos or not isinstance(other, Tensor):
                         continue
-                    new_other, did = _replace_named_index_in_factor(other, left.name, up=(not left.is_up), index_type=_index_type_name(left), new_index=right)
+                    new_other, did = _replace_named_index_in_factor(
+                        other, left.name, up=(not left.is_up), index_type=_index_type_name(left), new_index=right
+                    )
                     if did:
                         factors[oi] = new_other
                         del factors[pos]
                         replacement_done = True
                         local_changed = True
                         break
-                    new_other, did = _replace_named_index_in_factor(other, right.name, up=(not right.is_up), index_type=_index_type_name(right), new_index=left)
+                    new_other, did = _replace_named_index_in_factor(
+                        other, right.name, up=(not right.is_up), index_type=_index_type_name(right), new_index=left
+                    )
                     if did:
                         factors[oi] = new_other
                         del factors[pos]
@@ -919,7 +962,9 @@ def trace_abstract(expr, upper_index, lower_index):
     if not up.is_up or lo.is_up:
         raise AbstractTensorCanonicalizationError("trace_abstract expects one upper and one lower index.")
     if up.index_type != lo.index_type:
-        raise AbstractTensorCanonicalizationError("trace_abstract requires both indices to belong to the same index type.")
+        raise AbstractTensorCanonicalizationError(
+            "trace_abstract requires both indices to belong to the same index type."
+        )
     dummy_up = _new_dummy_index(up.index_type, up=True)
     out = _replace_index(as_abstract_tensor_expr(expr).expr, up.to_sympy(), dummy_up)
     out = _replace_index(out, lo.to_sympy(), -dummy_up)
@@ -961,7 +1006,9 @@ def _normalized_simplification_stages(mode) -> tuple[str, ...]:
     raise AbstractTensorCanonicalizationError(f"Unsupported simplification mode: {mode!r}")
 
 
-def simplify_abstract_with_report(expr, *, mode: str | Iterable[str] = "all", dimension: int | sp.Expr | None = None, max_passes: int = 8):
+def simplify_abstract_with_report(
+    expr, *, mode: str | Iterable[str] = "all", dimension: int | sp.Expr | None = None, max_passes: int = 8
+):
     stages = _normalized_simplification_stages(mode)
     current = as_abstract_tensor_expr(expr).expr
     steps: list[AbstractSimplificationStep] = []
@@ -1008,12 +1055,14 @@ def invariant_simplify(expr, *, dimension: int | sp.Expr | None = None):
         if dimension is not None:
             current = decompose_curvature_expression(current, dimension=dimension).expr
         reduced = reduce_curvature_invariants(current, dimension=dimension, use_multi_term=True)
-    except Exception:
+    except _EXPECTED_ALGEBRA_ERRORS:
         reduced = butler_portugal_canonicalize(current)
     return AbstractTensorExpr(reduced)
 
 
-def simplify_abstract(expr, *, mode: str | Iterable[str] = "all", dimension: int | sp.Expr | None = None, max_passes: int = 8):
+def simplify_abstract(
+    expr, *, mode: str | Iterable[str] = "all", dimension: int | sp.Expr | None = None, max_passes: int = 8
+):
     simplified, _report = simplify_abstract_with_report(
         expr,
         mode=mode,
@@ -1021,6 +1070,7 @@ def simplify_abstract(expr, *, mode: str | Iterable[str] = "all", dimension: int
         max_passes=max_passes,
     )
     return simplified
+
 
 def _index_sort_token(idx) -> tuple[str, str]:
     return (_index_base_name(idx), _index_variance(idx))
@@ -1111,8 +1161,6 @@ def butler_portugal_canonicalize_permutation(
     return _canonicalize_perm(g, dummies, msym, *tensor_data)
 
 
-
-
 def _index_base_name(idx) -> str:
     return str(getattr(idx, "name", str(idx).lstrip("-")))
 
@@ -1160,15 +1208,17 @@ def _build_abstract_hypergraph(expr):
         slot_orbits = _factor_slot_orbits(factor)
         head = factor.component
         idxs = factor.get_indices()
-        factor_nodes.append({
-            "factor_id": fi,
-            "head": _tensor_head_sort_key(head),
-            "symmetry": (_head_metadata(head).get("symmetry_kind") or "none"),
-            "slot_orbits": slot_orbits,
-            "indices": tuple(_abstract_index_signature(i) for i in idxs),
-            "index_names": tuple(_index_base_name(i) for i in idxs),
-            "variances": tuple(_index_variance(i) for i in idxs),
-        })
+        factor_nodes.append(
+            {
+                "factor_id": fi,
+                "head": _tensor_head_sort_key(head),
+                "symmetry": (_head_metadata(head).get("symmetry_kind") or "none"),
+                "slot_orbits": slot_orbits,
+                "indices": tuple(_abstract_index_signature(i) for i in idxs),
+                "index_names": tuple(_index_base_name(i) for i in idxs),
+                "variances": tuple(_index_variance(i) for i in idxs),
+            }
+        )
     index_nodes = {}
     for idx_key, pairs in incidences.items():
         counts = index_counts[idx_key]
@@ -1271,13 +1321,13 @@ def _canonical_reduce_term_by_hypergraph(term, *, factor_tiebreak=structural_key
     return coeff * rebuilt
 
 
-
 def _collect_indices(expr) -> dict[str, list[SymTensorIndex]]:
     out: dict[str, list[SymTensorIndex]] = {}
     for idx in getattr(expr, "get_indices", lambda: [])() or []:
         if isinstance(idx, SymTensorIndex):
             out.setdefault(str(idx.name), []).append(idx)
     return out
+
 
 def _collect_tensor_heads(expr) -> tuple[SymTensorHead, ...]:
     heads: list[TensorHead] = []
@@ -1303,10 +1353,10 @@ def _free_indices(expr) -> tuple[str, ...]:
         return tuple()
     try:
         free = expr.get_free_indices()
-    except Exception:
+    except _EXPECTED_ALGEBRA_ERRORS:
         try:
             free = list(getattr(expr, "free_indices", set()))
-        except Exception:
+        except _EXPECTED_ALGEBRA_ERRORS:
             free = []
     return tuple(str(i) for i in free)
 
@@ -1408,7 +1458,7 @@ def _symmetry_kind_for_factor(factor) -> str | None:
     Some tests create fresh SymPy TensorHead objects with names that are reused
     after other abstract-tensor tests have populated caches and registries.  A
     WeakKeyDictionary is the right primary store for head metadata, but it means
-    name-equivalent heads may occasionally arrive without metadata.  Phase-0
+    name-equivalent heads may occasionally arrive without metadata.  The bounded normalization path
     keeps curvature decomposition stable by recognizing the standard public
     curvature-head names structurally instead of depending only on mutable global
     registration state.
@@ -1429,24 +1479,27 @@ def _symmetry_kind_for_factor(factor) -> str | None:
     return None
 
 
-def _tensor_expr_key_for_abstract(expr, *, dimension: int | sp.Expr | None = None, layer: str = "abstract") -> tuple[Any, ...]:
+def _tensor_expr_key_for_abstract(
+    expr, *, dimension: int | sp.Expr | None = None, layer: str = "abstract"
+) -> tuple[Any, ...]:
     """Central TensorExpr key for classic abstract tensor objects."""
     try:
         from .semantic_ir import to_tensor_expr
         from .tensor_expr_canonicalization import canonicalize_tensor_expr
+
         node = to_tensor_expr(expr)
         report = canonicalize_tensor_expr(node)
         return report.canonical_key
-    except Exception:
+    except _EXPECTED_ALGEBRA_ERRORS:
         return canonical_expr_fingerprint(expr, dimension=dimension, layer=layer)
 
 
 def _expr_signature_key(expr) -> tuple[Any, ...]:
-    return _tensor_expr_key_for_abstract(expr, layer='abstract_signature')
+    return _tensor_expr_key_for_abstract(expr, layer="abstract_signature")
 
 
 def _canonical_cache_key(expr, dimension=None) -> tuple[Any, ...]:
-    return canonical_expr_fingerprint(expr, dimension=dimension, layer='abstract_cache')
+    return canonical_expr_fingerprint(expr, dimension=dimension, layer="abstract_cache")
 
 
 def _is_scalar_invariant_monomial(expr) -> bool:
@@ -1510,7 +1563,7 @@ def _apply_dimension_dependent_rules(expr, dimension=None):
         return expr, False
     try:
         dim_value = int(dimension)
-    except Exception:
+    except _EXPECTED_ALGEBRA_ERRORS:
         return expr, False
     if dim_value > 3:
         return expr, False
@@ -1534,24 +1587,30 @@ def _default_projectors_for_expr(expr) -> tuple[TableauProjector, ...]:
         if kind in {"riemann", "weyl"}:
             projectors.append(tableau_projector(((0, 1), (2, 3)), symmetry_kind=kind))
         elif kind == "symmetric":
-            arity = len(getattr(head, 'index_types', ()))
+            arity = len(getattr(head, "index_types", ()))
             if arity > 1:
                 projectors.append(tableau_projector((tuple(range(arity)),), symmetry_kind=kind))
         elif kind == "antisymmetric":
-            arity = len(getattr(head, 'index_types', ()))
+            arity = len(getattr(head, "index_types", ()))
             if arity > 1:
                 projectors.append(tableau_projector(tuple((i,) for i in range(arity)), symmetry_kind=kind))
     return compose_tableau_projectors(*projectors)
 
 
-def multi_term_tensor_reduce(expr, *, dimension: int | sp.Expr | None = None, max_passes: int = 6, tableaux: Sequence[Sequence[Sequence[int]] | TableauProjector] | None = None):
+def multi_term_tensor_reduce(
+    expr,
+    *,
+    dimension: int | sp.Expr | None = None,
+    max_passes: int = 6,
+    tableaux: Sequence[Sequence[Sequence[int]] | TableauProjector] | None = None,
+):
     current = as_abstract_tensor_expr(expr).expr
     if tableaux is None:
         tableaux = _default_projectors_for_expr(current)
     if tableaux:
         try:
             current = multiterm_projector_reduce(current, tableaux).expr
-        except Exception:
+        except _EXPECTED_ALGEBRA_ERRORS:
             current = butler_portugal_canonicalize(current)
     used_rules: list[str] = []
     dim_out, dim_changed = _apply_dimension_dependent_rules(current, dimension=dimension)
@@ -1567,7 +1626,9 @@ def multi_term_tensor_reduce(expr, *, dimension: int | sp.Expr | None = None, ma
     return butler_portugal_canonicalize(current), tuple(dict.fromkeys(used_rules))
 
 
-def _riemann_decomposition_tensor(factor: Tensor, *, dimension, weyl_name: str = "C", ricci_name: str = "Ric", scalar_name: str = "R"):
+def _riemann_decomposition_tensor(
+    factor: Tensor, *, dimension, weyl_name: str = "C", ricci_name: str = "Ric", scalar_name: str = "R"
+):
     idx = tuple(factor.get_indices())
     if len(idx) != 4:
         return factor
@@ -1577,7 +1638,13 @@ def _riemann_decomposition_tensor(factor: Tensor, *, dimension, weyl_name: str =
     index_type = idx[0].tensor_index_type
     metric_head = getattr(index_type, "metric", None)
     if metric_head is None:
-        metric_head = Metric(IndexType(str(index_type), dimension=getattr(index_type, 'dim', None), dummy_name=getattr(index_type, 'dummy_name', None))).to_sympy()
+        metric_head = Metric(
+            IndexType(
+                str(index_type),
+                dimension=getattr(index_type, "dim", None),
+                dummy_name=getattr(index_type, "dummy_name", None),
+            )
+        ).to_sympy()
     ric = ricci_tensor_head(ricci_name, index_type)
     scalar = scalar_curvature_symbol(scalar_name)
     a, b, c, d = idx
@@ -1589,13 +1656,10 @@ def _riemann_decomposition_tensor(factor: Tensor, *, dimension, weyl_name: str =
         - metric_head(b, c) * ric(a, d)
         + metric_head(b, d) * ric(a, c)
     )
-    scalar_part = trace_coeff * scalar * (
-        metric_head(a, c) * metric_head(b, d)
-        - metric_head(a, d) * metric_head(b, c)
-    )
+    scalar_part = trace_coeff * scalar * (metric_head(a, c) * metric_head(b, d) - metric_head(a, d) * metric_head(b, c))
     try:
         dim_int = int(dimension)
-    except Exception:
+    except _EXPECTED_ALGEBRA_ERRORS:
         dim_int = None
     weyl_part = sp.Integer(0)
     if dim_int is None or dim_int > 3:
@@ -1603,21 +1667,40 @@ def _riemann_decomposition_tensor(factor: Tensor, *, dimension, weyl_name: str =
     return butler_portugal_canonicalize(weyl_part + ricci_part - scalar_part)
 
 
-def decompose_riemann_curvature(expr, *, dimension, weyl_name: str = "C", ricci_name: str = "Ric", scalar_name: str = "R"):
+def decompose_riemann_curvature(
+    expr, *, dimension, weyl_name: str = "C", ricci_name: str = "Ric", scalar_name: str = "R"
+):
     current = as_abstract_tensor_expr(expr).expr
     if isinstance(current, Tensor):
         if _symmetry_kind_for_factor(current) != "riemann":
             return AbstractTensorExpr(current)
-        return AbstractTensorExpr(_riemann_decomposition_tensor(current, dimension=dimension, weyl_name=weyl_name, ricci_name=ricci_name, scalar_name=scalar_name))
+        return AbstractTensorExpr(
+            _riemann_decomposition_tensor(
+                current, dimension=dimension, weyl_name=weyl_name, ricci_name=ricci_name, scalar_name=scalar_name
+            )
+        )
     if isinstance(current, (TensAdd, sp.Add)):
-        return AbstractTensorExpr(_build_sum([decompose_riemann_curvature(arg, dimension=dimension, weyl_name=weyl_name, ricci_name=ricci_name, scalar_name=scalar_name).expr for arg in current.args]))
+        return AbstractTensorExpr(
+            _build_sum(
+                [
+                    decompose_riemann_curvature(
+                        arg, dimension=dimension, weyl_name=weyl_name, ricci_name=ricci_name, scalar_name=scalar_name
+                    ).expr
+                    for arg in current.args
+                ]
+            )
+        )
     if isinstance(current, (TensMul, sp.Mul)):
         coeff, rest = _term_coeff_and_rest(current)
         factors = []
         changed = False
         for factor in _factor_list(rest):
             if isinstance(factor, Tensor) and _symmetry_kind_for_factor(factor) == "riemann":
-                factors.append(_riemann_decomposition_tensor(factor, dimension=dimension, weyl_name=weyl_name, ricci_name=ricci_name, scalar_name=scalar_name))
+                factors.append(
+                    _riemann_decomposition_tensor(
+                        factor, dimension=dimension, weyl_name=weyl_name, ricci_name=ricci_name, scalar_name=scalar_name
+                    )
+                )
                 changed = True
             else:
                 factors.append(factor)
@@ -1630,10 +1713,14 @@ def decompose_riemann_curvature(expr, *, dimension, weyl_name: str = "C", ricci_
     return AbstractTensorExpr(current)
 
 
-def decompose_curvature_expression(expr, *, dimension, weyl_name: str = "C", ricci_name: str = "Ric", scalar_name: str = "R"):
-    return structural_simplify(decompose_riemann_curvature(expr, dimension=dimension, weyl_name=weyl_name, ricci_name=ricci_name, scalar_name=scalar_name))
-
-
+def decompose_curvature_expression(
+    expr, *, dimension, weyl_name: str = "C", ricci_name: str = "Ric", scalar_name: str = "R"
+):
+    return structural_simplify(
+        decompose_riemann_curvature(
+            expr, dimension=dimension, weyl_name=weyl_name, ricci_name=ricci_name, scalar_name=scalar_name
+        )
+    )
 
 
 def derivative_tensor_head(
@@ -1678,7 +1765,9 @@ def _tableau_project_factor(factor, rows: Sequence[Sequence[int]]):
 def tableau_reduce(expr, rows: Sequence[Sequence[int]], *, max_passes: int = 2):
     current = as_abstract_tensor_expr(expr).expr
     if isinstance(current, (TensAdd, sp.Add)):
-        return AbstractTensorExpr(_build_sum([tableau_reduce(arg, rows, max_passes=max_passes).expr for arg in current.args]))
+        return AbstractTensorExpr(
+            _build_sum([tableau_reduce(arg, rows, max_passes=max_passes).expr for arg in current.args])
+        )
     if isinstance(current, (TensMul, sp.Mul)):
         coeff, rest = _term_coeff_and_rest(current)
         factors = _factor_list(rest)
@@ -1686,7 +1775,10 @@ def tableau_reduce(expr, rows: Sequence[Sequence[int]], *, max_passes: int = 2):
             changed = False
             new_factors = []
             for factor in factors:
-                if isinstance(factor, Tensor) and len(tuple(factor.get_indices())) >= max((max(r) if r else -1) for r in rows) + 1:
+                if (
+                    isinstance(factor, Tensor)
+                    and len(tuple(factor.get_indices())) >= max((max(r) if r else -1) for r in rows) + 1
+                ):
                     new_factor = _tableau_project_factor(factor, rows)
                     changed = changed or (str(new_factor) != str(factor))
                     new_factors.append(new_factor)
@@ -1720,8 +1812,12 @@ def _commutator_correction_for_factor(factor: Tensor, curvature_name: str = "R")
     base_head_name = md.get("derivative_of")
     if base_head_name is None:
         return None
-    base_head = abstract_tensor_head(base_head_name, list(factor.component.index_types)[order:], symmetry=md.get("base_symmetry_kind", "none"))
-    deriv_head = derivative_tensor_head(str(factor.component.name), a.tensor_index_type, base_head, derivative_order=order)
+    base_head = abstract_tensor_head(
+        base_head_name, list(factor.component.index_types)[order:], symmetry=md.get("base_symmetry_kind", "none")
+    )
+    deriv_head = derivative_tensor_head(
+        str(factor.component.name), a.tensor_index_type, base_head, derivative_order=order
+    )
     swapped = deriv_head(b, a, *remaining, *base_idx)
     riem = riemann_tensor_head(curvature_name, a.tensor_index_type)
     correction_terms = []
@@ -1729,7 +1825,13 @@ def _commutator_correction_for_factor(factor: Tensor, curvature_name: str = "R")
         dummy = _make_same_variance_dummy(slot)
         replaced = list(base_idx)
         replaced[pos] = dummy
-        base_factor = derivative_tensor_head(str(factor.component.name), a.tensor_index_type, base_head, derivative_order=order-2)(*remaining, *replaced) if order > 2 else base_head(*replaced)
+        base_factor = (
+            derivative_tensor_head(
+                str(factor.component.name), a.tensor_index_type, base_head, derivative_order=order - 2
+            )(*remaining, *replaced)
+            if order > 2
+            else base_head(*replaced)
+        )
         if slot.is_up:
             corr = riem(a, b, slot, -dummy) * base_factor
         else:
@@ -1741,7 +1843,9 @@ def _commutator_correction_for_factor(factor: Tensor, curvature_name: str = "R")
 def commute_covariant_derivatives(expr, *, curvature_name: str = "R"):
     current = as_abstract_tensor_expr(expr).expr
     if isinstance(current, (TensAdd, sp.Add)):
-        return AbstractTensorExpr(_build_sum([commute_covariant_derivatives(arg, curvature_name=curvature_name).expr for arg in current.args]))
+        return AbstractTensorExpr(
+            _build_sum([commute_covariant_derivatives(arg, curvature_name=curvature_name).expr for arg in current.args])
+        )
     if isinstance(current, (TensMul, sp.Mul)):
         coeff, rest = _term_coeff_and_rest(current)
         factors = []
@@ -1787,7 +1891,7 @@ def _differential_bianchi_pass(expr):
             head = factor.component
             orbit = [head(d, a, b, c, e), head(a, b, d, c, e), head(b, d, a, c, e)]
             prefix = factors[:pos]
-            suffix = factors[pos+1:]
+            suffix = factors[pos + 1 :]
             rhs = []
             for cand in orbit:
                 if cand != factor:
@@ -1814,13 +1918,14 @@ def differential_bianchi_reduce(expr, *, max_passes: int = 4):
 def schouten_from_ricci(expr, *, dimension, ricci_name: str = "Ric", scalar_name: str = "R", schouten_name: str = "P"):
     current = as_abstract_tensor_expr(expr).expr
     n = sp.sympify(dimension)
+
     def repl(node):
         if isinstance(node, Tensor) and str(node.component.name) == ricci_name and len(tuple(node.get_indices())) == 2:
             a, b = tuple(node.get_indices())
             metric_head = getattr(a.tensor_index_type, "metric", None)
             P = schouten_tensor_head(schouten_name, a.tensor_index_type)
             scalar = scalar_curvature_symbol(scalar_name)
-            return butler_portugal_canonicalize((n-2) * P(a,b) + scalar/(2*(n-1)) * metric_head(a,b))
+            return butler_portugal_canonicalize((n - 2) * P(a, b) + scalar / (2 * (n - 1)) * metric_head(a, b))
         if isinstance(node, (TensAdd, sp.Add)):
             return _build_sum([repl(arg) for arg in node.args])
         if isinstance(node, (TensMul, sp.Mul)):
@@ -1830,19 +1935,25 @@ def schouten_from_ricci(expr, *, dimension, ricci_name: str = "Ric", scalar_name
                 rebuilt = rebuilt * repl(f)
             return sp.expand(rebuilt)
         return node
+
     return structural_simplify(repl(current))
 
 
 def ricci_from_schouten(expr, *, dimension, schouten_name: str = "P", scalar_name: str = "R", ricci_name: str = "Ric"):
     current = as_abstract_tensor_expr(expr).expr
     n = sp.sympify(dimension)
+
     def repl(node):
-        if isinstance(node, Tensor) and str(node.component.name) == schouten_name and len(tuple(node.get_indices())) == 2:
+        if (
+            isinstance(node, Tensor)
+            and str(node.component.name) == schouten_name
+            and len(tuple(node.get_indices())) == 2
+        ):
             a, b = tuple(node.get_indices())
             metric_head = getattr(a.tensor_index_type, "metric", None)
             ric = ricci_tensor_head(ricci_name, a.tensor_index_type)
             scalar = scalar_curvature_symbol(scalar_name)
-            return butler_portugal_canonicalize((ric(a,b) - scalar/(2*(n-1)) * metric_head(a,b))/(n-2))
+            return butler_portugal_canonicalize((ric(a, b) - scalar / (2 * (n - 1)) * metric_head(a, b)) / (n - 2))
         if isinstance(node, (TensAdd, sp.Add)):
             return _build_sum([repl(arg) for arg in node.args])
         if isinstance(node, (TensMul, sp.Mul)):
@@ -1852,18 +1963,26 @@ def ricci_from_schouten(expr, *, dimension, schouten_name: str = "P", scalar_nam
                 rebuilt = rebuilt * repl(f)
             return sp.expand(rebuilt)
         return node
+
     return structural_simplify(repl(current))
 
 
 def weyl_from_riemann_schouten(expr, *, schouten_name: str = "P", weyl_name: str = "C"):
     current = as_abstract_tensor_expr(expr).expr
+
     def repl(node):
         if isinstance(node, Tensor) and _symmetry_kind_for_factor(node) == "riemann":
-            a,b,c,d = tuple(node.get_indices())
+            a, b, c, d = tuple(node.get_indices())
             metric_head = getattr(a.tensor_index_type, "metric", None)
             P = schouten_tensor_head(schouten_name, a.tensor_index_type)
             C = weyl_tensor_head(weyl_name, a.tensor_index_type)
-            return butler_portugal_canonicalize(C(a,b,c,d) + metric_head(a,c)*P(b,d) - metric_head(a,d)*P(b,c) - metric_head(b,c)*P(a,d) + metric_head(b,d)*P(a,c))
+            return butler_portugal_canonicalize(
+                C(a, b, c, d)
+                + metric_head(a, c) * P(b, d)
+                - metric_head(a, d) * P(b, c)
+                - metric_head(b, c) * P(a, d)
+                + metric_head(b, d) * P(a, c)
+            )
         if isinstance(node, (TensAdd, sp.Add)):
             return _build_sum([repl(arg) for arg in node.args])
         if isinstance(node, (TensMul, sp.Mul)):
@@ -1873,6 +1992,7 @@ def weyl_from_riemann_schouten(expr, *, schouten_name: str = "P", weyl_name: str
                 rebuilt = rebuilt * repl(f)
             return sp.expand(rebuilt)
         return node
+
     return structural_simplify(repl(current))
 
 
@@ -1899,7 +2019,7 @@ def differential_curvature_invariant_signature(expr, *, dimension: int | sp.Expr
 def differential_curvature_invariant_basis(expr, *, dimension: int | sp.Expr | None = None):
     """Return a bounded structural basis for scalar curvature invariants.
 
-    Phase-0 keeps cataloguing on the cheap structural path.  The older
+    Cataloguing stays on the inexpensive structural path. The more expensive
     implementation routed through full abstract simplification, differential
     Bianchi reduction, commutator expansion, and Butler-Portugal reduction,
     which is far too expensive for test collection and public catalogue calls.
@@ -1911,7 +2031,7 @@ def differential_curvature_invariant_basis(expr, *, dimension: int | sp.Expr | N
         coeff, rest = _term_coeff_and_rest(term)
         if coeff == 0:
             continue
-        key = canonical_expr_fingerprint(rest, dimension=dimension, layer='differential_invariant_basis')
+        key = canonical_expr_fingerprint(rest, dimension=dimension, layer="differential_invariant_basis")
         basis.setdefault(key, rest)
     return tuple(basis[k] for k in sorted(basis, key=structural_key))
 
@@ -1920,7 +2040,9 @@ def reduce_differential_curvature_invariants(expr, *, dimension: int | sp.Expr |
     return reduce_differential_curvature_invariants_with_report(expr, dimension=dimension).expr
 
 
-def reduce_differential_curvature_invariants_with_report(expr, *, dimension: int | sp.Expr | None = None) -> TensorAtlasAbstractExpr:
+def reduce_differential_curvature_invariants_with_report(
+    expr, *, dimension: int | sp.Expr | None = None
+) -> TensorAtlasAbstractExpr:
     original = as_abstract_tensor_expr(expr).expr
     _require_scalar_invariant(original)
     coeffs = {}
@@ -1929,7 +2051,7 @@ def reduce_differential_curvature_invariants_with_report(expr, *, dimension: int
         coeff, rest = _term_coeff_and_rest(term)
         if coeff == 0:
             continue
-        key = canonical_expr_fingerprint(rest, dimension=dimension, layer='differential_invariant_reduce')
+        key = canonical_expr_fingerprint(rest, dimension=dimension, layer="differential_invariant_reduce")
         basis_map.setdefault(key, rest)
         coeffs[key] = coeffs.get(key, sp.Integer(0)) + coeff
     reduced_terms = [coeffs[key] * basis_map[key] for key in sorted(basis_map, key=structural_key) if coeffs[key] != 0]
@@ -1939,11 +2061,14 @@ def reduce_differential_curvature_invariants_with_report(expr, *, dimension: int
         reduced_expr=reduced,
         basis_terms=tuple(basis_map[key] for key in sorted(basis_map, key=structural_key) if coeffs.get(key, 0) != 0),
         term_signatures=tuple(sorted((key for key in basis_map if coeffs.get(key, 0) != 0), key=structural_key)),
-        term_multiplicities={key: coeffs[key] for key in sorted(basis_map, key=structural_key) if coeffs.get(key, 0) != 0},
+        term_multiplicities={
+            key: coeffs[key] for key in sorted(basis_map, key=structural_key) if coeffs.get(key, 0) != 0
+        },
         used_rules=("bounded-structural",),
         dimension_used=dimension,
     )
     return TensorAtlasAbstractExpr(reduced, report)
+
 
 def canonicalize_abstract_tensor_expr(expr, *, use_multi_term: bool = False, dimension=None):
     current = canonical_tensor_expression(expr, dimension=dimension).expr
@@ -1988,7 +2113,6 @@ def canonicalize_abstract_tensor_expr_with_report(
     return TensorAtlasAbstractExpr(canonical, report)
 
 
-
 @dataclass(frozen=True)
 class Torsion:
     name: str
@@ -2024,10 +2148,10 @@ class Connection:
 
     def nonmetricity_head(self, name: str | None = None) -> SymTensorHead:
         head_name = name or self.non_metricity_name or f"{self.name}Q"
-        head = abstract_tensor_head(head_name, [self.index_type.to_sympy()] * 3, symmetry='symmetric')
+        head = abstract_tensor_head(head_name, [self.index_type.to_sympy()] * 3, symmetry="symmetric")
         _register_head_metadata(
             head,
-            symmetry_kind='nonmetricity',
+            symmetry_kind="nonmetricity",
             connection_name=self.name,
             bundle=str(self.index_type.to_sympy()),
         )
@@ -2077,6 +2201,7 @@ class AbstractNormalForm:
 class CurvatureIdentity:
     name: str
     description: str
+
 
 @dataclass(frozen=True)
 class HypergraphCanonizationReport:
@@ -2160,8 +2285,6 @@ def _hypergraph_index_partition(expr) -> tuple[tuple[tuple[Any, ...], ...], tupl
     return tuple(free_info), tuple(dummy_info)
 
 
-
-
 def _safe_scalar_key(obj) -> tuple[Any, ...]:
     return structural_key(obj)
 
@@ -2172,15 +2295,19 @@ def _structural_order_key(obj):
     if isinstance(obj, tuple):
         try:
             return ("tuple", hash(obj), len(obj))
-        except Exception:
+        except _EXPECTED_ALGEBRA_ERRORS:
             return ("tuple", len(obj), tuple(structural_key(x) for x in obj[:8]))
     if isinstance(obj, list):
         return _structural_order_key(tuple(obj))
     if isinstance(obj, dict):
         try:
             return ("dict", hash(tuple(sorted(obj.items()))), len(obj))
-        except Exception:
-            return ("dict", len(obj), tuple(sorted((structural_key(k), structural_key(v)) for k, v in list(obj.items())[:8])))
+        except _EXPECTED_ALGEBRA_ERRORS:
+            return (
+                "dict",
+                len(obj),
+                tuple(sorted((structural_key(k), structural_key(v)) for k, v in list(obj.items())[:8])),
+            )
     return structural_key(obj)
 
 
@@ -2195,20 +2322,28 @@ def _symmetry_aware_factor_signature(factor) -> tuple:
         slot_sig = tuple(
             (
                 orbit_map.get(k, k),
-                structural_key(getattr(i, 'tensor_index_type', None)),
-                bool(getattr(i, 'is_up', True)),
+                structural_key(getattr(i, "tensor_index_type", None)),
+                bool(getattr(i, "is_up", True)),
             )
             for k, i in enumerate(idxs)
         )
         md = _head_metadata(head)
-        return (_tensor_head_sort_key(head), structural_key(md.get('symmetry_kind', _slot_symmetry_summary(head))), slot_sig)
+        return (
+            _tensor_head_sort_key(head),
+            structural_key(md.get("symmetry_kind", _slot_symmetry_summary(head))),
+            slot_sig,
+        )
     return structural_key(factor)
 
 
 def _canonical_term_sort_key(term) -> tuple:
     coeff, factors, factor_nodes, index_nodes = _build_abstract_hypergraph(term)
     refined_f, refined_i = _wl_refine_hypergraph(factor_nodes, index_nodes)
-    factor_items = tuple(sorted(((refined_f[k], _symmetry_aware_factor_signature(factors[k])) for k in refined_f), key=_structural_order_key))
+    factor_items = tuple(
+        sorted(
+            ((refined_f[k], _symmetry_aware_factor_signature(factors[k])) for k in refined_f), key=_structural_order_key
+        )
+    )
     index_items = tuple(sorted((refined_i[k] for k in refined_i), key=_structural_order_key))
     free_part, dummy_part = _hypergraph_index_partition(term)
     return (_safe_scalar_key(coeff), factor_items, index_items, free_part, dummy_part)
@@ -2231,39 +2366,70 @@ def operator_normal_form(tree: DifferentialOperatorTree) -> OperatorNormalForm:
     operand = tree.operand
     operator_name = tree.operator.operator_name
     bundle = tree.operator.bundle
-    while isinstance(operand, DifferentialOperatorTree) and operand.operator.operator_name == operator_name and operand.operator.bundle == bundle:
+    while (
+        isinstance(operand, DifferentialOperatorTree)
+        and operand.operator.operator_name == operator_name
+        and operand.operator.bundle == bundle
+    ):
         indices.extend(operand.operator.derivative_indices)
         operand = operand.operand
-    return OperatorNormalForm(operator_name=operator_name, derivative_indices=tuple(indices), operand=operand, bundle=bundle)
+    return OperatorNormalForm(
+        operator_name=operator_name, derivative_indices=tuple(indices), operand=operand, bundle=bundle
+    )
 
 
 def _tree_from_normal_form(nf: OperatorNormalForm) -> DifferentialOperatorTree:
     return DifferentialOperatorTree(OperatorApplication(nf.operator_name, nf.derivative_indices, nf.bundle), nf.operand)
 
 
-def build_operator_tree(expr, derivative_indices, *, operator: CovariantDerivativeOperator | None = None, connection: Connection | None = None) -> DifferentialOperatorTree:
+def build_operator_tree(
+    expr,
+    derivative_indices,
+    *,
+    operator: CovariantDerivativeOperator | None = None,
+    connection: Connection | None = None,
+) -> DifferentialOperatorTree:
     indices = tuple(_coerce_index(i) for i in derivative_indices)
     if operator is None:
         if connection is not None:
             operator = covariant_derivative_operator(connection.index_type, connection=connection)
         else:
-            inferred = indices[0].tensor_index_type if indices else abstract_index_type('M').to_sympy()
-            operator = covariant_derivative_operator(IndexType(str(inferred), dimension=getattr(inferred, 'dim', None), dummy_name=getattr(inferred, 'dummy_name', None)))
+            inferred = indices[0].tensor_index_type if indices else abstract_index_type("M").to_sympy()
+            operator = covariant_derivative_operator(
+                IndexType(
+                    str(inferred),
+                    dimension=getattr(inferred, "dim", None),
+                    dummy_name=getattr(inferred, "dummy_name", None),
+                )
+            )
     if isinstance(expr, DifferentialOperatorTree):
         inner_nf = operator_normal_form(expr)
         app = OperatorApplication(operator.name, tuple(indices), str(operator.index_type.to_sympy()))
-        outer_nf = OperatorNormalForm(app.operator_name, app.derivative_indices, _tree_from_normal_form(inner_nf), app.bundle)
-        return _tree_from_normal_form(operator_normal_form(DifferentialOperatorTree(app, _tree_from_normal_form(inner_nf))))
+        outer_nf = OperatorNormalForm(
+            app.operator_name, app.derivative_indices, _tree_from_normal_form(inner_nf), app.bundle
+        )
+        return _tree_from_normal_form(
+            operator_normal_form(DifferentialOperatorTree(app, _tree_from_normal_form(inner_nf)))
+        )
     app = OperatorApplication(operator.name, tuple(indices), str(operator.index_type.to_sympy()))
-    return _tree_from_normal_form(operator_normal_form(DifferentialOperatorTree(app, as_abstract_tensor_expr(expr).expr)))
+    return _tree_from_normal_form(
+        operator_normal_form(DifferentialOperatorTree(app, as_abstract_tensor_expr(expr).expr))
+    )
 
 
-def expand_operator_tree(tree: DifferentialOperatorTree, *, operator: CovariantDerivativeOperator | None = None, connection: Connection | None = None):
+def expand_operator_tree(
+    tree: DifferentialOperatorTree,
+    *,
+    operator: CovariantDerivativeOperator | None = None,
+    connection: Connection | None = None,
+):
     nf = operator_normal_form(tree)
-    idx_type_name = nf.bundle or 'M'
+    idx_type_name = nf.bundle or "M"
     if operator is None:
         if connection is not None:
-            operator = covariant_derivative_operator(connection.index_type, connection=connection, name=nf.operator_name)
+            operator = covariant_derivative_operator(
+                connection.index_type, connection=connection, name=nf.operator_name
+            )
         else:
             operator = covariant_derivative_operator(IndexType(idx_type_name), name=nf.operator_name)
     idxs = tuple(_coerce_index(name) for name in nf.derivative_indices)
@@ -2277,7 +2443,9 @@ def commute_operator_tree(tree: DifferentialOperatorTree, *, connection: Connect
     return derivative_commutator(tree.operand, i, j, connection=connection)
 
 
-def reduce_operator_tree(tree: DifferentialOperatorTree, *, connection: Connection | None = None, dimension: int | sp.Expr | None = None):
+def reduce_operator_tree(
+    tree: DifferentialOperatorTree, *, connection: Connection | None = None, dimension: int | sp.Expr | None = None
+):
     expanded = expand_operator_tree(tree, connection=connection).expr
     expanded = canonical_tensor_expression(expanded, dimension=dimension).expr
     return simplify_with_identity_library(expanded, dimension=dimension)
@@ -2286,7 +2454,9 @@ def reduce_operator_tree(tree: DifferentialOperatorTree, *, connection: Connecti
 _PROJECTOR_CACHE: dict[tuple[tuple[tuple[int, ...], ...], bool, str | None], TableauProjector] = {}
 
 
-def tableau_projector(rows: Sequence[Sequence[int]], *, normalize: bool = True, symmetry_kind: str | None = None) -> TableauProjector:
+def tableau_projector(
+    rows: Sequence[Sequence[int]], *, normalize: bool = True, symmetry_kind: str | None = None
+) -> TableauProjector:
     rows_t = tuple(tuple(int(v) for v in row) for row in rows)
     key = (rows_t, bool(normalize), symmetry_kind)
     cached = _PROJECTOR_CACHE.get(key)
@@ -2316,8 +2486,8 @@ def compose_tableau_projectors(*projectors: TableauProjector) -> tuple[TableauPr
 
 def apply_tableau_projector(expr, projector: TableauProjector):
     current = as_abstract_tensor_expr(expr).expr
-    # Phase-0 bounded projection surrogate.  Full Young symmetrizer expansion is
-    # intentionally deferred to the representation engine because unrestricted
+    # Use a bounded projection surrogate. Full Young symmetrizer expansion is
+    # deferred to the representation engine because unrestricted
     # symmetrize/antisymmetrize expansion can explode on tensor sums.  The
     # projector metadata is still carried by decomposition reports; callers get
     # a stable representative without nontermination risk.
@@ -2361,11 +2531,28 @@ def torsion(name: str, index_type: IndexType) -> Torsion:
     return Torsion(name, index_type)
 
 
-def connection(name: str, index_type: IndexType, *, metric: Metric | None = None, torsion: Torsion | None = None, metric_compatible: bool = True, non_metricity_name: str | None = None) -> Connection:
-    return Connection(name, index_type, metric=metric, torsion=torsion, metric_compatible=metric_compatible, non_metricity_name=non_metricity_name)
+def connection(
+    name: str,
+    index_type: IndexType,
+    *,
+    metric: Metric | None = None,
+    torsion: Torsion | None = None,
+    metric_compatible: bool = True,
+    non_metricity_name: str | None = None,
+) -> Connection:
+    return Connection(
+        name,
+        index_type,
+        metric=metric,
+        torsion=torsion,
+        metric_compatible=metric_compatible,
+        non_metricity_name=non_metricity_name,
+    )
 
 
-def covariant_derivative_operator(index_type: IndexType, *, connection: Connection | None = None, name: str = "nabla") -> CovariantDerivativeOperator:
+def covariant_derivative_operator(
+    index_type: IndexType, *, connection: Connection | None = None, name: str = "nabla"
+) -> CovariantDerivativeOperator:
     return CovariantDerivativeOperator(index_type=index_type, connection=connection, name=name)
 
 
@@ -2379,7 +2566,9 @@ def _single_covariant_derivative(expr, deriv_index: SymTensorIndex, operator: Co
     return _distribute_covariant_derivative(expr, (deriv_index,), operator)
 
 
-def _distribute_covariant_derivative(expr, deriv_indices: tuple[SymTensorIndex, ...], operator: CovariantDerivativeOperator):
+def _distribute_covariant_derivative(
+    expr, deriv_indices: tuple[SymTensorIndex, ...], operator: CovariantDerivativeOperator
+):
     if isinstance(expr, (sp.Add, TensAdd)):
         return _build_sum([_distribute_covariant_derivative(arg, deriv_indices, operator) for arg in expr.args])
     if isinstance(expr, (sp.Mul, TensMul)):
@@ -2390,14 +2579,18 @@ def _distribute_covariant_derivative(expr, deriv_indices: tuple[SymTensorIndex, 
         terms = []
         for i, factor in enumerate(factors):
             derived = _distribute_covariant_derivative(factor, deriv_indices, operator)
-            rebuilt = coeff * _rebuild_product([*factors[:i], derived, *factors[i+1:]])
+            rebuilt = coeff * _rebuild_product([*factors[:i], derived, *factors[i + 1 :]])
             terms.append(rebuilt)
         return _build_sum(terms)
     if isinstance(expr, Tensor):
         base_head = expr.component
         index_type = _ensure_sym_index_type(operator.index_type)
         md_base = _head_metadata(base_head)
-        if md_base.get('symmetry_kind') == 'metric' and operator.connection is not None and not operator.connection.metric_compatible:
+        if (
+            md_base.get("symmetry_kind") == "metric"
+            and operator.connection is not None
+            and not operator.connection.metric_compatible
+        ):
             qhead = operator.connection.nonmetricity_head()
             return qhead(*deriv_indices, *tuple(expr.get_indices()))
         dhead = derivative_tensor_head(
@@ -2409,7 +2602,9 @@ def _distribute_covariant_derivative(expr, deriv_indices: tuple[SymTensorIndex, 
         md = dict(_head_metadata(dhead))
         md.update(
             connection_name=(operator.connection.name if operator.connection is not None else None),
-            torsion_name=(operator.connection.torsion.name if operator.connection and operator.connection.torsion else None),
+            torsion_name=(
+                operator.connection.torsion.name if operator.connection and operator.connection.torsion else None
+            ),
             metric_compatible=(operator.connection.metric_compatible if operator.connection is not None else None),
             bundle=str(index_type),
         )
@@ -2418,7 +2613,13 @@ def _distribute_covariant_derivative(expr, deriv_indices: tuple[SymTensorIndex, 
     return sp.Derivative(sp.sympify(expr), *[sp.Symbol(str(i.name)) for i in deriv_indices])
 
 
-def apply_covariant_derivative(expr, derivative_indices, *, operator: CovariantDerivativeOperator | None = None, connection: Connection | None = None):
+def apply_covariant_derivative(
+    expr,
+    derivative_indices,
+    *,
+    operator: CovariantDerivativeOperator | None = None,
+    connection: Connection | None = None,
+):
     current = as_abstract_tensor_expr(expr).expr
     indices = tuple(_coerce_index(i) for i in derivative_indices)
     if not indices:
@@ -2427,8 +2628,14 @@ def apply_covariant_derivative(expr, derivative_indices, *, operator: CovariantD
         if connection is None:
             try:
                 inferred_type = indices[0].tensor_index_type
-                operator = covariant_derivative_operator(IndexType(str(inferred_type), dimension=getattr(inferred_type, 'dim', None), dummy_name=getattr(inferred_type, 'dummy_name', None)))
-            except Exception as exc:
+                operator = covariant_derivative_operator(
+                    IndexType(
+                        str(inferred_type),
+                        dimension=getattr(inferred_type, "dim", None),
+                        dummy_name=getattr(inferred_type, "dummy_name", None),
+                    )
+                )
+            except _EXPECTED_ALGEBRA_ERRORS as exc:
                 raise AbstractTensorCanonicalizationError("Could not infer derivative index type.") from exc
         else:
             operator = covariant_derivative_operator(connection.index_type, connection=connection)
@@ -2452,7 +2659,13 @@ def derivative_commutator(expr, left_index, right_index, *, connection: Connecti
     right = _coerce_index(right_index)
     current = as_abstract_tensor_expr(expr).expr
     operator = covariant_derivative_operator(
-        connection.index_type if connection is not None else IndexType(str(left.tensor_index_type), dimension=getattr(left.tensor_index_type, 'dim', None), dummy_name=getattr(left.tensor_index_type, 'dummy_name', None)),
+        connection.index_type
+        if connection is not None
+        else IndexType(
+            str(left.tensor_index_type),
+            dimension=getattr(left.tensor_index_type, "dim", None),
+            dummy_name=getattr(left.tensor_index_type, "dummy_name", None),
+        ),
         connection=connection,
     )
     base = apply_covariant_derivative(current, (left, right), operator=operator).expr
@@ -2462,6 +2675,7 @@ def derivative_commutator(expr, left_index, right_index, *, connection: Connecti
         diff_expr = apply_covariant_derivative(current, (dummy_up,), operator=operator).expr
         return AbstractTensorExpr(base + tors_head(left, right, -dummy_up) * diff_expr)
     return AbstractTensorExpr(base)
+
 
 def decompose_tableau_product(expr, tableaux: Sequence[Sequence[Sequence[int]] | TableauProjector]):
     current = as_abstract_tensor_expr(expr).expr
@@ -2474,19 +2688,23 @@ def decompose_tableau_product(expr, tableaux: Sequence[Sequence[Sequence[int]] |
     return report.components
 
 
-def multiterm_projector_reduce(expr, tableaux: Sequence[Sequence[Sequence[int]] | TableauProjector], *, max_passes: int = 4):
+def multiterm_projector_reduce(
+    expr, tableaux: Sequence[Sequence[Sequence[int]] | TableauProjector], *, max_passes: int = 4
+):
     current = as_abstract_tensor_expr(expr).expr
     basis = symmetry_adapted_basis(current, tableaux)
     if not basis.basis:
         return AbstractTensorExpr(current)
-    # Phase-0 bounded path: build a deterministic projected basis sum once.
+    # Build a bounded projected basis sum once to avoid factorial expansion.
     # Repeated structural_simplify/projector cycles can nonterminate on SymPy
     # tensor sums, while this public helper only needs a stable representative.
     ordered = sorted(basis.basis, key=lambda item: repr(_expr_signature_key(item)))
     return AbstractTensorExpr(_build_sum(list(ordered)))
 
 
-def representation_reduce(expr, tableaux: Sequence[Sequence[Sequence[int]] | TableauProjector], *, with_report: bool = False):
+def representation_reduce(
+    expr, tableaux: Sequence[Sequence[Sequence[int]] | TableauProjector], *, with_report: bool = False
+):
     report = decompose_irreducible(expr, tableaux)
     if not report.components:
         reduced = AbstractTensorExpr(canonical_tensor_expression(as_abstract_tensor_expr(expr).expr).expr)
@@ -2502,28 +2720,28 @@ def _derivative_order_in_expr(expr) -> int:
     order = 0
     for head in _collect_tensor_heads(expr):
         md = _head_metadata(head)
-        order = max(order, int(md.get('derivative_order', 0) or 0))
+        order = max(order, int(md.get("derivative_order", 0) or 0))
     return order
 
 
 def _tensor_head_sort_key(head) -> tuple[Any, ...]:
     md = _head_metadata(head)
     return (
-        structural_key(getattr(head, 'name', None)),
-        structural_key(md.get('symmetry_kind')),
-        structural_key(md.get('metric_for')),
-        structural_key(md.get('delta_for')),
-        structural_key(md.get('derivative_of')),
-        structural_key(md.get('derivative_order')),
-        structural_key(md.get('bundle')),
-        structural_key(md.get('connection_name')),
-        structural_key(md.get('torsion_name')),
+        structural_key(getattr(head, "name", None)),
+        structural_key(md.get("symmetry_kind")),
+        structural_key(md.get("metric_for")),
+        structural_key(md.get("delta_for")),
+        structural_key(md.get("derivative_of")),
+        structural_key(md.get("derivative_order")),
+        structural_key(md.get("bundle")),
+        structural_key(md.get("connection_name")),
+        structural_key(md.get("torsion_name")),
     )
 
 
 def _abstract_index_signature(idx) -> tuple[Any, ...]:
     return (
-        structural_key(getattr(idx, 'tensor_index_type', None)),
+        structural_key(getattr(idx, "tensor_index_type", None)),
         structural_key(_index_variance(idx)),
         structural_key(_index_base_name(idx)),
     )
@@ -2533,7 +2751,7 @@ def _abstract_index_partition_entry(idxs) -> tuple[Any, ...]:
     idx0 = idxs[0]
     variance = tuple(sorted(_index_variance(i) for i in idxs))
     return (
-        structural_key(getattr(idx0, 'tensor_index_type', None)),
+        structural_key(getattr(idx0, "tensor_index_type", None)),
         variance,
         len(idxs),
     )
@@ -2543,7 +2761,7 @@ def _bundle_signature_set(expr) -> tuple[tuple[Any, ...], ...]:
     bundles = []
     for idxs in _collect_indices(as_abstract_tensor_expr(expr).expr).values():
         if idxs:
-            bundles.append(structural_key(getattr(idxs[0], 'tensor_index_type', None)))
+            bundles.append(structural_key(getattr(idxs[0], "tensor_index_type", None)))
     return tuple(sorted(dict.fromkeys(bundles), key=structural_key))
 
 
@@ -2573,7 +2791,9 @@ def collect_covariant_derivatives(expr) -> tuple[DifferentialOperatorTree, ...]:
     return tuple()
 
 
-def compose_operator_trees(outer: DifferentialOperatorTree, inner: DifferentialOperatorTree) -> DifferentialOperatorTree:
+def compose_operator_trees(
+    outer: DifferentialOperatorTree, inner: DifferentialOperatorTree
+) -> DifferentialOperatorTree:
     return _tree_from_normal_form(operator_normal_form(DifferentialOperatorTree(outer.operator, inner)))
 
 
@@ -2590,12 +2810,14 @@ def classify_differential_invariants(expr, *, dimension: int | sp.Expr | None = 
         coeff, rest = _term_coeff_and_rest(term)
         if coeff == 0:
             continue
-        desc.append(DifferentialInvariantDescriptor(
-            signature=canonical_expr_fingerprint(rest, dimension=dimension, layer='differential_invariant'),
-            derivative_order=_derivative_order_in_expr(rest),
-            polynomial_degree=len(_factor_list(rest if rest != 1 else sp.Integer(1))),
-            tensor_heads=_tensor_head_names(rest),
-        ))
+        desc.append(
+            DifferentialInvariantDescriptor(
+                signature=canonical_expr_fingerprint(rest, dimension=dimension, layer="differential_invariant"),
+                derivative_order=_derivative_order_in_expr(rest),
+                polynomial_degree=len(_factor_list(rest if rest != 1 else sp.Integer(1))),
+                tensor_heads=_tensor_head_names(rest),
+            )
+        )
     return tuple(desc)
 
 
@@ -2611,15 +2833,15 @@ def _canonical_core_step(expr, *, dimension: int | sp.Expr | None = None):
     current = as_abstract_tensor_expr(expr).expr
     try:
         current = _canonicalize_bp(current)
-    except Exception:
+    except _EXPECTED_ALGEBRA_ERRORS:
         pass
     try:
         current = execute_contraction_plan(current, max_passes=2).expr
-    except Exception:
+    except _EXPECTED_ALGEBRA_ERRORS:
         pass
     try:
         current, _ = _apply_dimension_dependent_rules(current, dimension=dimension)
-    except Exception:
+    except _EXPECTED_ALGEBRA_ERRORS:
         pass
     return current
 
@@ -2627,11 +2849,11 @@ def _canonical_core_step(expr, *, dimension: int | sp.Expr | None = None):
 def canonical_tensor_expression(expr, *, dimension: int | sp.Expr | None = None, max_rounds: int = 3):
     current = as_abstract_tensor_expr(expr).expr
     cache_key = _canonical_cache_key(current, dimension)
-    cached = _bounded_cache_get(_CANONICAL_SCALAR_MONOMIAL_CACHE, cache_key)
+    cached = _bounded_cache_get(_SCALAR_MONOMIAL_CACHE, cache_key)
     if cached is not None:
         return AbstractTensorExpr(cached)
     current = _canonical_core_step(current, dimension=dimension)
-    _bounded_cache_set(_CANONICAL_SCALAR_MONOMIAL_CACHE, cache_key, current)
+    _bounded_cache_set(_SCALAR_MONOMIAL_CACHE, cache_key, current)
     return AbstractTensorExpr(current)
 
 
@@ -2643,8 +2865,8 @@ def canonical_tensor_normal_form(expr, *, dimension: int | sp.Expr | None = None
     dummy_indices = tuple(_dummy_indices(current))
     contraction_pairs = tuple(sorted(_contraction_pairs(current)))
     head_objects = tuple(sorted(_collect_tensor_heads(current), key=_tensor_head_sort_key))
-    head_names = tuple(str(getattr(h, 'name', h)) for h in head_objects)
-    sem_key = _tensor_expr_key_for_abstract(current, dimension=dimension, layer='abstract_normal_form')
+    head_names = tuple(str(getattr(h, "name", h)) for h in head_objects)
+    sem_key = _tensor_expr_key_for_abstract(current, dimension=dimension, layer="abstract_normal_form")
     return AbstractNormalForm(
         expr=current,
         free_indices=free_indices,
@@ -2673,20 +2895,34 @@ def list_curvature_identities() -> tuple[CurvatureIdentity, ...]:
     return (
         CurvatureIdentity("first_bianchi", "Algebraic first Bianchi cyclic identity for Riemann/Weyl tensors."),
         CurvatureIdentity("algebraic_bianchi", "Alias for algebraic first Bianchi reduction."),
-        CurvatureIdentity("differential_bianchi", "Differential Bianchi identity for first covariant derivatives of curvature tensors."),
+        CurvatureIdentity(
+            "differential_bianchi",
+            "Differential Bianchi identity for first covariant derivatives of curvature tensors.",
+        ),
         CurvatureIdentity("second_bianchi", "Iterated differential Bianchi hierarchy reduction."),
         CurvatureIdentity("contracted_bianchi", "Contracted Bianchi hierarchy reduction."),
         CurvatureIdentity("commutator", "Covariant-derivative commutator expansion with curvature corrections."),
         CurvatureIdentity("commuted_derivatives", "Alias for commutator identities."),
-        CurvatureIdentity("riemann_to_weyl_ricci_scalar", "Decompose Riemann into Weyl, Ricci, and scalar-curvature pieces."),
-        CurvatureIdentity("riemann_ricci_scalar", "Reduce Riemann expressions via Ricci/scalar conversion where possible."),
+        CurvatureIdentity(
+            "riemann_to_weyl_ricci_scalar", "Decompose Riemann into Weyl, Ricci, and scalar-curvature pieces."
+        ),
+        CurvatureIdentity(
+            "riemann_ricci_scalar", "Reduce Riemann expressions via Ricci/scalar conversion where possible."
+        ),
         CurvatureIdentity("riemann_to_schouten", "Decompose Riemann using Weyl plus Schouten terms."),
-        CurvatureIdentity("ricci_from_schouten", "Rewrite Schouten in terms of Ricci and scalar curvature, or the inverse when requested."),
+        CurvatureIdentity(
+            "ricci_from_schouten",
+            "Rewrite Schouten in terms of Ricci and scalar curvature, or the inverse when requested.",
+        ),
         CurvatureIdentity("weyl_schouten_ricci_family", "Apply the Weyl/Schouten/Ricci/Riemann conversion family."),
-        CurvatureIdentity("dimension_weyl_zero", "Apply the dimension-dependent vanishing of the Weyl tensor in low dimensions."),
+        CurvatureIdentity(
+            "dimension_weyl_zero", "Apply the dimension-dependent vanishing of the Weyl tensor in low dimensions."
+        ),
         CurvatureIdentity("torsion_antisymmetry", "Apply basic torsion identities."),
         CurvatureIdentity("torsion_bianchi", "Apply torsion-aware Bianchi-style reduction."),
-        CurvatureIdentity("nonmetric_metric_derivative", "Use non-metricity identities for covariant derivatives of the metric."),
+        CurvatureIdentity(
+            "nonmetric_metric_derivative", "Use non-metricity identities for covariant derivatives of the metric."
+        ),
         CurvatureIdentity("nonmetric_commutator", "Apply non-metricity-aware commutator reductions."),
     )
 
@@ -2727,22 +2963,31 @@ def apply_curvature_identity(expr, name: str, *, dimension: int | sp.Expr | None
     if key == "torsion_antisymmetry":
         return _torsion_identity_reduce(current)
     if key == "torsion_bianchi":
-        return canonical_tensor_expression(_torsion_identity_reduce(differential_bianchi_reduce(current).expr).expr, dimension=dimension)
+        return canonical_tensor_expression(
+            _torsion_identity_reduce(differential_bianchi_reduce(current).expr).expr, dimension=dimension
+        )
     if key == "nonmetric_metric_derivative":
         return _nonmetric_identity_reduce(current, dimension=dimension)
     if key == "nonmetric_commutator":
-        return canonical_tensor_expression(_nonmetric_identity_reduce(commute_covariant_derivatives(current).expr, dimension=dimension).expr, dimension=dimension)
+        return canonical_tensor_expression(
+            _nonmetric_identity_reduce(commute_covariant_derivatives(current).expr, dimension=dimension).expr,
+            dimension=dimension,
+        )
     raise AbstractTensorCanonicalizationError(f"Unknown curvature identity: {name!r}")
 
 
-def simplify_with_identity_library(expr, identities: Sequence[str] | None = None, *, dimension: int | sp.Expr | None = None):
+def simplify_with_identity_library(
+    expr, identities: Sequence[str] | None = None, *, dimension: int | sp.Expr | None = None
+):
     chosen = tuple(i.name for i in list_curvature_identities()) if identities is None else tuple(identities)
     current = as_abstract_tensor_expr(expr).expr
     for name in chosen:
         current = apply_curvature_identity(current, name, dimension=dimension).expr
     return canonical_tensor_expression(current, dimension=dimension)
 
+
 # --- Indexed <-> abstract bridge ---
+
 
 def _bundle_to_index_type(bundle: str | None, cache: dict[str, SymTensorIndexType], dim=None):
     key = bundle or "Generic"
@@ -2774,7 +3019,7 @@ def indexed_to_abstract(indexed_expr, *, bundle_dims: Mapping[str, int | sp.Expr
 
     type_cache: dict[str, SymTensorIndexType] = {}
     tensor_head_cache: dict[int, TensorHead] = {}
-    sym_index_cache: dict[tuple[str, str], TensorIndex] = {}
+    sym_index_cache: dict[tuple[str, str], SymTensorIndex] = {}
     bundle_dims = dict(bundle_dims or {})
 
     def get_sym_index(idx) -> SymTensorIndex:
@@ -2791,7 +3036,11 @@ def indexed_to_abstract(indexed_expr, *, bundle_dims: Mapping[str, int | sp.Expr
         tid = id(tensor)
         if tid not in tensor_head_cache:
             index_types = [
-                _bundle_to_index_type(getattr(b, "bundle", None) or infer_bundle, type_cache, dim=bundle_dims.get(getattr(b, "bundle", None) or infer_bundle))
+                _bundle_to_index_type(
+                    getattr(b, "bundle", None) or infer_bundle,
+                    type_cache,
+                    dim=bundle_dims.get(getattr(b, "bundle", None) or infer_bundle),
+                )
                 for infer_bundle, b in zip(
                     [getattr(s, "name", None) or "Generic" for s in getattr(tensor, "slot_bases", ())],
                     getattr(tensor, "slot_bases", ()),
@@ -2845,16 +3094,18 @@ def abstract_to_indexed(
 
     def convert(node):
         if getattr(node, "is_number", False):
-            charts = [getattr(t, "chart", None) for t in tensor_registry.values() if getattr(t, "chart", None) is not None]
+            charts = [
+                getattr(t, "chart", None) for t in tensor_registry.values() if getattr(t, "chart", None) is not None
+            ]
             if charts:
                 return ScalarField(charts[0], sp.sympify(node))
-            raise AbstractTensorCanonicalizationError("A tensor registry with at least one charted tensor is required to convert scalar-only expressions.")
+            raise AbstractTensorCanonicalizationError(
+                "A tensor registry with at least one charted tensor is required to convert scalar-only expressions."
+            )
         if isinstance(node, Tensor):
             name = str(node.component.name)
             if name not in tensor_registry:
-                raise AbstractTensorCanonicalizationError(
-                    f"Tensor head {name!r} is not present in tensor_registry."
-                )
+                raise AbstractTensorCanonicalizationError(f"Tensor head {name!r} is not present in tensor_registry.")
             tensor_obj = tensor_registry[name]
             idx = tuple(convert_index(i) for i in node.get_indices())
             return IndexedTensor(tensor_obj, idx)
@@ -2878,7 +3129,9 @@ def abstract_to_indexed(
             if coeff != 1 and converted and isinstance(converted[0], IndexedTensor):
                 converted[0] = IndexedTensor(_scale_tensor(converted[0].tensor, coeff), converted[0].indices)
             elif coeff != 1:
-                raise AbstractTensorCanonicalizationError("Scalar coefficients on abstract products can only be bridged when at least one indexed tensor factor is present.")
+                raise AbstractTensorCanonicalizationError(
+                    "Scalar coefficients on abstract products can only be bridged when at least one indexed tensor factor is present."
+                )
             return IndexedTensorExpr("tensor_product", tuple(converted))
         raise AbstractTensorCanonicalizationError(
             f"Cannot convert abstract node of type {type(node)!r} to an indexed expression."
@@ -2888,6 +3141,7 @@ def abstract_to_indexed(
 
 
 # --- Curvature invariant tooling ---
+
 
 def _require_scalar_invariant(expr):
     free = _free_indices(expr)
@@ -2962,25 +3216,36 @@ def reduce_curvature_invariants_with_report(
         reduced_expr=reduced,
         basis_terms=tuple(basis_map[key] for key in sorted(basis_map, key=structural_key) if coeffs.get(key, 0) != 0),
         term_signatures=tuple(sorted((key for key in basis_map if coeffs.get(key, 0) != 0), key=structural_key)),
-        term_multiplicities={key: coeffs[key] for key in sorted(basis_map, key=structural_key) if coeffs.get(key, 0) != 0},
+        term_multiplicities={
+            key: coeffs[key] for key in sorted(basis_map, key=structural_key) if coeffs.get(key, 0) != 0
+        },
         used_multi_term_rules=used_rules,
         dimension_used=dimension,
     )
     return TensorAtlasAbstractExpr(reduced, report)
 
 
-
 # --- Component/chart bridge and contraction-graph helpers ---
-
 
 
 def abstract_hypergraph_signature(expr):
     coeff, factors, factor_nodes, index_nodes = _build_abstract_hypergraph(expr)
     factor_labels, index_labels = _wl_refine_hypergraph(factor_nodes, index_nodes)
-    factor_sig = tuple(sorted(((factor_labels[fi], _symmetry_aware_factor_signature(factors[fi])) for fi in factor_labels), key=structural_key))
+    factor_sig = tuple(
+        sorted(
+            ((factor_labels[fi], _symmetry_aware_factor_signature(factors[fi])) for fi in factor_labels),
+            key=structural_key,
+        )
+    )
     index_sig = tuple(sorted((index_labels[idx_key] for idx_key in index_labels), key=structural_key))
     free_part, dummy_part = _hypergraph_index_partition(expr)
-    return {"coefficient": coeff, "factors": factor_sig, "indices": index_sig, "free_partition": free_part, "dummy_partition": dummy_part}
+    return {
+        "coefficient": coeff,
+        "factors": factor_sig,
+        "indices": index_sig,
+        "free_partition": free_part,
+        "dummy_partition": dummy_part,
+    }
 
 
 def canonical_reduce_by_hypergraph(expr, *, dimension: int | sp.Expr | None = None, with_report: bool = False):
@@ -3005,7 +3270,9 @@ def canonical_reduce_by_hypergraph(expr, *, dimension: int | sp.Expr | None = No
     canonical = butler_portugal_canonicalize(_build_sum(ordered_terms))
     free_part, dummy_part = _hypergraph_index_partition(canonical)
     renamings = {}
-    if isinstance(working, (Tensor, TensMul, sp.Mul)) and isinstance(canonical, (Tensor, TensMul, sp.Mul, TensAdd, sp.Add)):
+    if isinstance(working, (Tensor, TensMul, sp.Mul)) and isinstance(
+        canonical, (Tensor, TensMul, sp.Mul, TensAdd, sp.Add)
+    ):
         renamings = _infer_dummy_renamings(_dummy_indices(working), _dummy_indices(canonical))
     if with_report:
         return AbstractTensorExpr(canonical), HypergraphCanonizationReport(
@@ -3019,6 +3286,7 @@ def canonical_reduce_by_hypergraph(expr, *, dimension: int | sp.Expr | None = No
         )
     return AbstractTensorExpr(canonical)
 
+
 def abstract_contraction_graph(expr):
     current = simplify_abstract(expr, mode="structural").expr
     factor_objects = tuple(_factor_list(_term_coeff_and_rest(current)[1]))
@@ -3026,12 +3294,23 @@ def abstract_contraction_graph(expr):
     pairs = _contraction_pairs(current)
     nodes = tuple({"id": ("factor", k), "kind": "factor", "label": factor_labels[k]} for k in range(len(factor_labels)))
     edges = tuple({"source": ("factor", a), "target": ("factor", b), "kind": "contraction"} for a, b in pairs)
-    return {"nodes": nodes, "edges": edges, "summary": {"factor_count": len(nodes), "contraction_count": len(edges), "graph_key": tuple(sorted(((e["source"], e["target"]) for e in edges), key=structural_key))}}
+    return {
+        "nodes": nodes,
+        "edges": edges,
+        "summary": {
+            "factor_count": len(nodes),
+            "contraction_count": len(edges),
+            "graph_key": tuple(sorted(((e["source"], e["target"]) for e in edges), key=structural_key)),
+        },
+    }
 
 
 def abstract_contraction_graph_key(expr):
     payload = abstract_contraction_graph(expr)
-    return (tuple(sorted(((n["id"], n["label"]) for n in payload["nodes"]), key=structural_key)), payload["summary"]["graph_key"])
+    return (
+        tuple(sorted(((n["id"], n["label"]) for n in payload["nodes"]), key=structural_key)),
+        payload["summary"]["graph_key"],
+    )
 
 
 def group_differential_invariants(expr, *, dimension: int | sp.Expr | None = None):
@@ -3042,49 +3321,63 @@ def group_differential_invariants(expr, *, dimension: int | sp.Expr | None = Non
 
 
 def component_to_abstract(obj, *, index_names: Sequence[str] | None = None, bundle_name: str | None = None):
-    from .tensor_core import TensorObject
     from .fields import TensorField
-    from .tensor_indices import TensorIndex, IndexedTensor
     from .indexed_api import indexed as indexed_builder
+    from .tensor_core import TensorObject
+    from .tensor_indices import IndexedTensor, TensorIndex
+
     if isinstance(obj, TensorObject):
         base = obj
     elif isinstance(obj, TensorField):
         base = TensorObject.from_tensor_field(obj)
-    elif hasattr(obj, 'to_tensor_field'):
+    elif hasattr(obj, "to_tensor_field"):
         base = TensorObject.from_tensor_field(obj.to_tensor_field())
     else:
-        raise AbstractTensorCanonicalizationError(f'Unsupported component tensor bridge object: {type(obj)!r}.')
+        raise AbstractTensorCanonicalizationError(f"Unsupported component tensor bridge object: {type(obj)!r}.")
     rank = len(base.variance_spec)
     if index_names is None:
-        index_names = tuple(chr(ord('a') + i) for i in range(rank))
+        index_names = tuple(chr(ord("a") + i) for i in range(rank))
     if len(index_names) != rank:
-        raise AbstractTensorCanonicalizationError('index_names must match tensor rank.')
+        raise AbstractTensorCanonicalizationError("index_names must match tensor rank.")
     indices = tuple(TensorIndex(str(name), var, bundle_name) for name, var in zip(index_names, base.variance_spec))
     indexed_obj = indexed_builder(base, *indices)
     bundle_dims = None
     if bundle_name is not None:
-        bundle_dims = {bundle_name: getattr(base.chart, 'dimension', None)}
+        bundle_dims = {bundle_name: getattr(base.chart, "dimension", None)}
     return indexed_to_abstract(indexed_obj, bundle_dims=bundle_dims)
 
 
-def abstract_to_component_tensor(expr, *, tensor_registry: Mapping[str, object], bundle_map: Mapping[str, str] | None = None):
+def abstract_to_component_tensor(
+    expr, *, tensor_registry: Mapping[str, object], bundle_map: Mapping[str, str] | None = None
+):
     bridged = abstract_to_indexed(expr, tensor_registry=tensor_registry, bundle_map=bundle_map)
     return bridged
 
 
-def apply_curvature_identity_to_component(obj, name: str, *, tensor_name: str | None = None, bundle_name: str | None = None, dimension: int | sp.Expr | None = None):
+def apply_curvature_identity_to_component(
+    obj,
+    name: str,
+    *,
+    tensor_name: str | None = None,
+    bundle_name: str | None = None,
+    dimension: int | sp.Expr | None = None,
+):
     from .tensor_core import TensorObject
+
     if isinstance(obj, TensorObject):
         base = obj
-    elif hasattr(obj, 'to_tensor_field'):
+    elif hasattr(obj, "to_tensor_field"):
         base = TensorObject.from_tensor_field(obj.to_tensor_field())
     else:
-        raise AbstractTensorCanonicalizationError(f'Unsupported component tensor bridge object: {type(obj)!r}.')
-    head_name = tensor_name or (base.name or 'T')
+        raise AbstractTensorCanonicalizationError(f"Unsupported component tensor bridge object: {type(obj)!r}.")
+    head_name = tensor_name or (base.name or "T")
     abstract_expr = component_to_abstract(base, bundle_name=bundle_name).expr
     rewritten = apply_curvature_identity(abstract_expr, name, dimension=dimension).expr
-    return abstract_to_component_tensor(rewritten, tensor_registry={head_name: base}, bundle_map=None if bundle_name is None else {bundle_name: bundle_name})
-
+    return abstract_to_component_tensor(
+        rewritten,
+        tensor_registry={head_name: base},
+        bundle_map=None if bundle_name is None else {bundle_name: bundle_name},
+    )
 
 
 def canonical_reduce_by_contraction_graph(expr, *, dimension: int | sp.Expr | None = None):
@@ -3095,16 +3388,23 @@ def canonical_reduce_by_contraction_graph(expr, *, dimension: int | sp.Expr | No
     return TensorAtlasAbstractExpr(reduced)
 
 
-def push_abstract_reduction_to_component(expr, *, tensor_registry: Mapping[str, object], dimension: int | sp.Expr | None = None, bundle_map: Mapping[str, str] | None = None):
+def push_abstract_reduction_to_component(
+    expr,
+    *,
+    tensor_registry: Mapping[str, object],
+    dimension: int | sp.Expr | None = None,
+    bundle_map: Mapping[str, str] | None = None,
+):
     reduced = canonical_reduce_by_contraction_graph(expr, dimension=dimension).expr
     reduced = simplify_with_identity_library(reduced, dimension=dimension)
     try:
         return abstract_to_indexed(reduced, tensor_registry=tensor_registry, bundle_map=bundle_map)
-    except Exception:
+    except _EXPECTED_ALGEBRA_ERRORS:
         return abstract_to_component_tensor(reduced, tensor_registry=tensor_registry, bundle_map=bundle_map)
 
 
 # --- Identity libraries, invariant catalogs, and bridge/report helpers ---
+
 
 @dataclass(frozen=True)
 class CurvatureIdentityApplicationReport:
@@ -3169,7 +3469,9 @@ class InvariantBasisCatalog:
 @dataclass(frozen=True)
 class InvariantBasisDatabase:
     by_order_and_derivative: Mapping[tuple[int, int], tuple[InvariantBasisElement, ...]] = field(default_factory=dict)
-    by_dimension: Mapping[str, Mapping[tuple[int, int], tuple[InvariantBasisElement, ...]]] = field(default_factory=dict)
+    by_dimension: Mapping[str, Mapping[tuple[int, int], tuple[InvariantBasisElement, ...]]] = field(
+        default_factory=dict
+    )
 
 
 @dataclass(frozen=True)
@@ -3179,7 +3481,7 @@ class InvariantBasisReductionReport:
     matched_signatures: tuple[str, ...]
     basis_elements: tuple[InvariantBasisElement, ...]
     dimension_used: int | sp.Expr | None = None
-    integration_by_parts_used: bool = False
+    ibp_used: bool = False
     coefficient_map: Mapping[str, object] = field(default_factory=dict)
     reduction_trace: tuple[str, ...] = tuple()
     provenance: Mapping[str, object] = field(default_factory=dict)
@@ -3205,7 +3507,7 @@ def _dim_at_most(dimension, bound: int) -> bool:
     try:
         value = sp.sympify(dimension)
         return bool(value.is_integer and value <= bound)
-    except Exception:
+    except _EXPECTED_ALGEBRA_ERRORS:
         return False
 
 
@@ -3214,27 +3516,27 @@ def _dimension_relation_names(dimension) -> tuple[str, ...]:
         return tuple()
     try:
         d = int(sp.sympify(dimension))
-    except Exception:
+    except _EXPECTED_ALGEBRA_ERRORS:
         return tuple()
     names = []
     if d <= 3:
-        names.append('dimension-dependent Weyl vanishing')
+        names.append("dimension-dependent Weyl vanishing")
     if d <= 2:
-        names.append('two-dimensional Riemann-to-scalar reduction available')
+        names.append("two-dimensional Riemann-to-scalar reduction available")
     if d == 3:
-        names.append('three-dimensional Weyl-Schouten reduction available')
+        names.append("three-dimensional Weyl-Schouten reduction available")
     return tuple(names)
 
 
-def _expr_provenance(expr, *, dimension: int | sp.Expr | None = None, stage: str = 'abstract') -> Mapping[str, object]:
+def _expr_provenance(expr, *, dimension: int | sp.Expr | None = None, stage: str = "abstract") -> Mapping[str, object]:
     current = canonical_tensor_expression(expr, dimension=dimension).expr
     return {
-        'fingerprint': _tensor_expr_key_for_abstract(current, dimension=dimension, layer=stage),
-        'signature_key': _expr_signature_key(current),
-        'tensor_heads': _tensor_head_names(current),
-        'bundle_signatures': _bundle_signature_set(current),
-        'derivative_order': _derivative_order_in_expr(current),
-        'dimension_relations': _dimension_relation_names(dimension),
+        "fingerprint": _tensor_expr_key_for_abstract(current, dimension=dimension, layer=stage),
+        "signature_key": _expr_signature_key(current),
+        "tensor_heads": _tensor_head_names(current),
+        "bundle_signatures": _bundle_signature_set(current),
+        "derivative_order": _derivative_order_in_expr(current),
+        "dimension_relations": _dimension_relation_names(dimension),
     }
 
 
@@ -3270,64 +3572,155 @@ def _riemann_ricci_scalar_reduce(expr, *, dimension=None):
 
 def _weyl_schouten_ricci_family(expr, *, dimension):
     current = as_abstract_tensor_expr(expr).expr
-    current = decompose_curvature_workflow(current, dimension=dimension, target='weyl_ricci_scalar').expr
+    current = decompose_curvature_workflow(current, dimension=dimension, target="weyl_ricci_scalar").expr
     current = schouten_from_ricci(current, dimension=dimension).expr
     return canonical_tensor_expression(current, dimension=dimension)
 
 
 def list_curvature_identity_libraries(dimension: int | sp.Expr | None = None) -> tuple[CurvatureIdentityLibrary, ...]:
     libs = [
-        CurvatureIdentityLibrary('core', ('first_bianchi', 'algebraic_bianchi', 'riemann_ricci_scalar'), dimension=dimension, description='Core algebraic curvature identities.'),
-        CurvatureIdentityLibrary('differential', ('differential_bianchi', 'second_bianchi', 'contracted_bianchi', 'commutator', 'commuted_derivatives'), dimension=dimension, description='Differential curvature identities and commutators.'),
-        CurvatureIdentityLibrary('conversion', ('riemann_to_weyl_ricci_scalar', 'riemann_to_schouten', 'ricci_from_schouten', 'weyl_schouten_ricci_family'), dimension=dimension, description='Schouten/Weyl/Ricci/Riemann conversion identities.'),
-        CurvatureIdentityLibrary('schouten', ('riemann_to_weyl_ricci_scalar', 'riemann_to_schouten', 'ricci_from_schouten', 'weyl_schouten_ricci_family'), dimension=dimension, description='Alias for the Schouten/Weyl/Ricci/Riemann conversion family.'),
-        CurvatureIdentityLibrary('torsion', ('torsion_antisymmetry', 'torsion_bianchi'), dimension=dimension, description='Torsion identities.'),
-        CurvatureIdentityLibrary('nonmetric', ('nonmetric_metric_derivative', 'nonmetric_commutator'), dimension=dimension, description='Non-metricity identities.'),
+        CurvatureIdentityLibrary(
+            "core",
+            ("first_bianchi", "algebraic_bianchi", "riemann_ricci_scalar"),
+            dimension=dimension,
+            description="Core algebraic curvature identities.",
+        ),
+        CurvatureIdentityLibrary(
+            "differential",
+            ("differential_bianchi", "second_bianchi", "contracted_bianchi", "commutator", "commuted_derivatives"),
+            dimension=dimension,
+            description="Differential curvature identities and commutators.",
+        ),
+        CurvatureIdentityLibrary(
+            "conversion",
+            (
+                "riemann_to_weyl_ricci_scalar",
+                "riemann_to_schouten",
+                "ricci_from_schouten",
+                "weyl_schouten_ricci_family",
+            ),
+            dimension=dimension,
+            description="Schouten/Weyl/Ricci/Riemann conversion identities.",
+        ),
+        CurvatureIdentityLibrary(
+            "schouten",
+            (
+                "riemann_to_weyl_ricci_scalar",
+                "riemann_to_schouten",
+                "ricci_from_schouten",
+                "weyl_schouten_ricci_family",
+            ),
+            dimension=dimension,
+            description="Alias for the Schouten/Weyl/Ricci/Riemann conversion family.",
+        ),
+        CurvatureIdentityLibrary(
+            "torsion",
+            ("torsion_antisymmetry", "torsion_bianchi"),
+            dimension=dimension,
+            description="Torsion identities.",
+        ),
+        CurvatureIdentityLibrary(
+            "nonmetric",
+            ("nonmetric_metric_derivative", "nonmetric_commutator"),
+            dimension=dimension,
+            description="Non-metricity identities.",
+        ),
     ]
     if dimension is not None:
         d = sp.sympify(dimension)
-        libs.append(CurvatureIdentityLibrary('dimension_specific', ('dimension_weyl_zero', 'riemann_ricci_scalar', 'contracted_bianchi'), dimension=dimension, description='Dimension-aware identity family.'))
-        libs.append(CurvatureIdentityLibrary(f'dim_{d}', ('dimension_weyl_zero', 'riemann_ricci_scalar', 'contracted_bianchi'), dimension=dimension, description='Dimension-aware identity family alias carrying the explicit dimension.'))
+        libs.append(
+            CurvatureIdentityLibrary(
+                "dimension_specific",
+                ("dimension_weyl_zero", "riemann_ricci_scalar", "contracted_bianchi"),
+                dimension=dimension,
+                description="Dimension-aware identity family.",
+            )
+        )
+        libs.append(
+            CurvatureIdentityLibrary(
+                f"dim_{d}",
+                ("dimension_weyl_zero", "riemann_ricci_scalar", "contracted_bianchi"),
+                dimension=dimension,
+                description="Dimension-aware identity family alias carrying the explicit dimension.",
+            )
+        )
         if _dim_at_most(d, 3):
-            libs.append(CurvatureIdentityLibrary('low_dimensional', ('dimension_weyl_zero', 'riemann_ricci_scalar'), dimension=dimension, description='Low-dimensional curvature identities.'))
-    libs.append(CurvatureIdentityLibrary('full', tuple(dict.fromkeys(sum((list(lib.identities) for lib in libs), []))), dimension=dimension, description='Combined identity library.'))
+            libs.append(
+                CurvatureIdentityLibrary(
+                    "low_dimensional",
+                    ("dimension_weyl_zero", "riemann_ricci_scalar"),
+                    dimension=dimension,
+                    description="Low-dimensional curvature identities.",
+                )
+            )
+    libs.append(
+        CurvatureIdentityLibrary(
+            "full",
+            tuple(dict.fromkeys(sum((list(lib.identities) for lib in libs), []))),
+            dimension=dimension,
+            description="Combined identity library.",
+        )
+    )
     return tuple(libs)
 
 
 def list_curvature_identity_policies(dimension: int | sp.Expr | None = None) -> tuple[CurvatureIdentityPolicy, ...]:
     return (
-        CurvatureIdentityPolicy('fast', ('core', 'conversion'), dimension=dimension, description='Fast policy using algebraic and conversion identities.'),
-        CurvatureIdentityPolicy('differential', ('core', 'differential', 'conversion'), dimension=dimension, description='Differential-geometry policy including derivative identities.'),
-        CurvatureIdentityPolicy('metric_affine', ('core', 'differential', 'conversion', 'torsion', 'nonmetric'), dimension=dimension, description='Metric-affine policy with torsion and non-metric identities.'),
-        CurvatureIdentityPolicy('full', ('full',), dimension=dimension, description='Full identity policy.'),
+        CurvatureIdentityPolicy(
+            "fast",
+            ("core", "conversion"),
+            dimension=dimension,
+            description="Fast policy using algebraic and conversion identities.",
+        ),
+        CurvatureIdentityPolicy(
+            "differential",
+            ("core", "differential", "conversion"),
+            dimension=dimension,
+            description="Differential-geometry policy including derivative identities.",
+        ),
+        CurvatureIdentityPolicy(
+            "metric_affine",
+            ("core", "differential", "conversion", "torsion", "nonmetric"),
+            dimension=dimension,
+            description="Metric-affine policy with torsion and non-metric identities.",
+        ),
+        CurvatureIdentityPolicy("full", ("full",), dimension=dimension, description="Full identity policy."),
     )
 
 
-def get_curvature_identity_policy(name: str = 'full', *, dimension: int | sp.Expr | None = None) -> CurvatureIdentityPolicy:
+def get_curvature_identity_policy(
+    name: str = "full", *, dimension: int | sp.Expr | None = None
+) -> CurvatureIdentityPolicy:
     key = str(name).strip().lower()
     for pol in list_curvature_identity_policies(dimension=dimension):
         if pol.name == key:
             return pol
-    raise AbstractTensorCanonicalizationError(f'Unknown curvature identity policy: {name!r}')
+    raise AbstractTensorCanonicalizationError(f"Unknown curvature identity policy: {name!r}")
 
 
-def get_curvature_identity_library(name: str = 'full', *, dimension: int | sp.Expr | None = None) -> CurvatureIdentityLibrary:
+def get_curvature_identity_library(
+    name: str = "full", *, dimension: int | sp.Expr | None = None
+) -> CurvatureIdentityLibrary:
     key = str(name).strip().lower()
     libraries = list_curvature_identity_libraries(dimension=dimension)
     alias_targets = canonical_named_aliases(key)
-    if key == 'dimension_specific' and dimension is not None:
+    if key == "dimension_specific" and dimension is not None:
         d = sp.sympify(dimension)
-        alias_targets.add(f'dim_{d}')
+        alias_targets.add(f"dim_{d}")
     for lib in libraries:
         names = canonical_named_aliases(lib.name)
         if key in names or names & alias_targets:
-            if key == 'dimension_specific' and lib.name == 'low_dimensional':
+            if key == "dimension_specific" and lib.name == "low_dimensional":
                 continue
             return lib
-    raise AbstractTensorCanonicalizationError(f'Unknown curvature identity library: {name!r}')
+    raise AbstractTensorCanonicalizationError(f"Unknown curvature identity library: {name!r}")
 
 
-def _resolve_identity_sequence(library: str | CurvatureIdentityLibrary | CurvatureIdentityPolicy = 'full', *, dimension: int | sp.Expr | None = None):
+def _resolve_identity_sequence(
+    library: str | CurvatureIdentityLibrary | CurvatureIdentityPolicy = "full",
+    *,
+    dimension: int | sp.Expr | None = None,
+):
     if isinstance(library, CurvatureIdentityPolicy):
         ids = []
         for lib_name in library.libraries:
@@ -3339,12 +3732,25 @@ def _resolve_identity_sequence(library: str | CurvatureIdentityLibrary | Curvatu
     return lib.name, tuple(lib.identities)
 
 
-def apply_curvature_identity_policy(expr, policy: str | CurvatureIdentityPolicy = 'full', *, dimension: int | sp.Expr | None = None, with_report: bool = False):
+def apply_curvature_identity_policy(
+    expr,
+    policy: str | CurvatureIdentityPolicy = "full",
+    *,
+    dimension: int | sp.Expr | None = None,
+    with_report: bool = False,
+):
     pol = get_curvature_identity_policy(policy, dimension=dimension) if isinstance(policy, str) else policy
     return apply_curvature_identity_library(expr, pol, dimension=dimension, with_report=with_report)
 
 
-def apply_curvature_identity_library(expr, library: str | CurvatureIdentityLibrary | CurvatureIdentityPolicy = 'full', *, dimension: int | sp.Expr | None = None, with_report: bool = False, max_rounds: int = 1):
+def apply_curvature_identity_library(
+    expr,
+    library: str | CurvatureIdentityLibrary | CurvatureIdentityPolicy = "full",
+    *,
+    dimension: int | sp.Expr | None = None,
+    with_report: bool = False,
+    max_rounds: int = 1,
+):
     library_name, identities = _resolve_identity_sequence(library, dimension=dimension)
     original = canonical_tensor_expression(expr, dimension=dimension).expr
     current = original
@@ -3355,7 +3761,7 @@ def apply_curvature_identity_library(expr, library: str | CurvatureIdentityLibra
         rounds_used = round_idx + 1
         round_changed = False
         for name in identities:
-            if name == 'riemann_to_weyl_ricci_scalar' and dimension is None:
+            if name == "riemann_to_weyl_ricci_scalar" and dimension is None:
                 continue
             before = current
             notes = []
@@ -3363,41 +3769,52 @@ def apply_curvature_identity_library(expr, library: str | CurvatureIdentityLibra
                 nxt = apply_curvature_identity(current, name, dimension=dimension).expr
             except AbstractTensorCanonicalizationError:
                 nxt = before
-                notes.append('skipped')
+                notes.append("skipped")
             nxt = canonical_tensor_expression(nxt, dimension=dimension).expr
             changed = _expr_signature_key(nxt) != _expr_signature_key(before)
             if changed:
                 round_changed = True
                 applied.append(name)
-            steps.append(CurvatureIdentityStep(
-                name,
-                before,
-                nxt,
-                changed,
-                tuple(notes + ([f'round={round_idx + 1}'] if max_rounds > 1 else [])),
-                _tensor_expr_key_for_abstract(before, dimension=dimension, layer='abstract_identity_before'),
-                _tensor_expr_key_for_abstract(nxt, dimension=dimension, layer='abstract_identity_after'),
-                {
-                    'round': round_idx + 1,
-                    'dimension_relations': _dimension_relation_names(dimension),
-                },
-            ))
+            steps.append(
+                CurvatureIdentityStep(
+                    name,
+                    before,
+                    nxt,
+                    changed,
+                    tuple(notes + ([f"round={round_idx + 1}"] if max_rounds > 1 else [])),
+                    _tensor_expr_key_for_abstract(before, dimension=dimension, layer="abstract_identity_before"),
+                    _tensor_expr_key_for_abstract(nxt, dimension=dimension, layer="abstract_identity_after"),
+                    {
+                        "round": round_idx + 1,
+                        "dimension_relations": _dimension_relation_names(dimension),
+                    },
+                )
+            )
             current = nxt
         current = canonical_tensor_expression(current, dimension=dimension).expr
         if not round_changed:
             break
     if with_report:
         provenance = {
-            'original': _expr_provenance(original, dimension=dimension, stage='identity_original'),
-            'final': _expr_provenance(current, dimension=dimension, stage='identity_final'),
-            'identity_sequence': identities,
+            "original": _expr_provenance(original, dimension=dimension, stage="identity_original"),
+            "final": _expr_provenance(current, dimension=dimension, stage="identity_final"),
+            "identity_sequence": identities,
         }
-        return AbstractTensorExpr(current), CurvatureIdentityApplicationReport(library_name, tuple(dict.fromkeys(applied)), original, current, dimension, tuple(steps), rounds_used, provenance)
+        return AbstractTensorExpr(current), CurvatureIdentityApplicationReport(
+            library_name,
+            tuple(dict.fromkeys(applied)),
+            original,
+            current,
+            dimension,
+            tuple(steps),
+            rounds_used,
+            provenance,
+        )
     return AbstractTensorExpr(current)
 
 
 def _curvature_order_in_expr(expr) -> int:
-    return sum(1 for h in _collect_tensor_heads(expr) if str(h.name) in {'Riem', 'Ric', 'C', 'P', 'R'})
+    return sum(1 for h in _collect_tensor_heads(expr) if str(h.name) in {"Riem", "Ric", "C", "P", "R"})
 
 
 def _integration_by_parts_reduce(expr, *, dimension: int | sp.Expr | None = None):
@@ -3407,7 +3824,11 @@ def _integration_by_parts_reduce(expr, *, dimension: int | sp.Expr | None = None
     for term in _term_list(current):
         coeff, rest = _term_coeff_and_rest(term)
         factors = list(_factor_list(rest))
-        deriv_positions = [k for k, f in enumerate(factors) if isinstance(f, Tensor) and _head_metadata(f.component).get('derivative_order', 0)]
+        deriv_positions = [
+            k
+            for k, f in enumerate(factors)
+            if isinstance(f, Tensor) and _head_metadata(f.component).get("derivative_order", 0)
+        ]
         if len(deriv_positions) == 1 and len(factors) == 2:
             j = deriv_positions[0]
             i = 1 - j
@@ -3424,7 +3845,9 @@ def _integration_by_parts_reduce(expr, *, dimension: int | sp.Expr | None = None
     return rebuilt
 
 
-def differential_invariant_equivalent(left, right, *, dimension: int | sp.Expr | None = None, integration_by_parts: bool = False) -> bool:
+def differential_invariant_equivalent(
+    left, right, *, dimension: int | sp.Expr | None = None, integration_by_parts: bool = False
+) -> bool:
     a = canonical_tensor_expression(left, dimension=dimension).expr
     b = canonical_tensor_expression(right, dimension=dimension).expr
     if integration_by_parts:
@@ -3436,7 +3859,7 @@ def differential_invariant_equivalent(left, right, *, dimension: int | sp.Expr |
 def invariant_basis_database(expr, *, dimension: int | sp.Expr | None = None) -> InvariantBasisDatabase:
     catalog = invariant_basis_catalog(expr, dimension=dimension)
     grouped = dict(catalog.by_order_and_derivative)
-    dim_key = ('generic', None) if dimension is None else ('dimension', structural_key(sp.sympify(dimension)))
+    dim_key = ("generic", None) if dimension is None else ("dimension", structural_key(sp.sympify(dimension)))
     return InvariantBasisDatabase(grouped, {dim_key: grouped})
 
 
@@ -3446,38 +3869,44 @@ def invariant_relations(expr, *, dimension: int | sp.Expr | None = None):
     if dimension is not None and _dim_at_most(dimension, 3):
         reduced, _ = _apply_dimension_dependent_rules(current, dimension=dimension)
         if _expr_signature_key(reduced) != _expr_signature_key(current):
-            rels.append(('dimension', canonical_tensor_expression(reduced, dimension=dimension).expr))
+            rels.append(("dimension", canonical_tensor_expression(reduced, dimension=dimension).expr))
     for name in _dimension_relation_names(dimension):
-        rels.append(('available_relation', name))
+        rels.append(("available_relation", name))
     desc = _make_invariant_descriptor(current)
-    rels.append(('descriptor', (desc.polynomial_degree, desc.derivative_order, desc.signature)))
+    rels.append(("descriptor", (desc.polynomial_degree, desc.derivative_order, desc.signature)))
     return tuple(rels)
 
 
-def reduce_higher_order_curvature_invariants(expr, *, dimension: int | sp.Expr | None = None, integration_by_parts: bool = False, with_report: bool = False):
+def reduce_higher_order_curvature_invariants(
+    expr, *, dimension: int | sp.Expr | None = None, integration_by_parts: bool = False, with_report: bool = False
+):
     original = as_abstract_tensor_expr(expr).expr
-    reduced_expr = canonical_tensor_expression(reduce_differential_curvature_invariants(original, dimension=dimension), dimension=dimension).expr
+    reduced_expr = canonical_tensor_expression(
+        reduce_differential_curvature_invariants(original, dimension=dimension), dimension=dimension
+    ).expr
     if integration_by_parts:
         reduced_expr = _integration_by_parts_reduce(reduced_expr, dimension=dimension)
     catalog = invariant_basis_catalog(reduced_expr, dimension=dimension)
-    rebuilt = reduce_to_invariant_basis(reduced_expr, catalog, dimension=dimension, integration_by_parts=integration_by_parts, with_report=with_report)
+    rebuilt = reduce_to_invariant_basis(
+        reduced_expr, catalog, dimension=dimension, integration_by_parts=integration_by_parts, with_report=with_report
+    )
     if with_report:
         rebuilt_expr, inner_report = rebuilt
         matched = tuple(sorted(catalog.by_signature.keys()))
         outer_report = InvariantBasisReductionReport(
             original,
-            rebuilt_expr.expr if hasattr(rebuilt_expr, 'expr') else rebuilt_expr,
+            rebuilt_expr.expr if hasattr(rebuilt_expr, "expr") else rebuilt_expr,
             inner_report.matched_signatures or matched,
             tuple(catalog.elements),
             dimension,
             integration_by_parts,
             dict(inner_report.coefficient_map),
-            ('reduce_higher_order_curvature_invariants',) + tuple(inner_report.reduction_trace),
+            ("reduce_higher_order_curvature_invariants",) + tuple(inner_report.reduction_trace),
             {
-                'catalog_size': len(catalog.elements),
-                'order_derivative_buckets': tuple(sorted(catalog.by_order_and_derivative)),
-                'original': _expr_provenance(original, dimension=dimension, stage='higher_order_original'),
-                'final': _expr_provenance(inner_report.reduced_expr, dimension=dimension, stage='higher_order_final'),
+                "catalog_size": len(catalog.elements),
+                "order_derivative_buckets": tuple(sorted(catalog.by_order_and_derivative)),
+                "original": _expr_provenance(original, dimension=dimension, stage="higher_order_original"),
+                "final": _expr_provenance(inner_report.reduced_expr, dimension=dimension, stage="higher_order_final"),
             },
         )
         return rebuilt_expr, outer_report
@@ -3500,7 +3929,11 @@ def invariant_basis_catalog(expr, *, dimension: int | sp.Expr | None = None) -> 
             canonical_rep = canonical_tensor_expression(rep, dimension=dimension).expr
             canonical_reps[rep_key] = canonical_rep
         desc = _make_invariant_descriptor(canonical_rep)
-        elements.append(InvariantBasisElement(desc.signature, canonical_rep, desc.derivative_order, desc.polynomial_degree, desc.tensor_heads))
+        elements.append(
+            InvariantBasisElement(
+                desc.signature, canonical_rep, desc.derivative_order, desc.polynomial_degree, desc.tensor_heads
+            )
+        )
     by_sig = {e.signature: e for e in elements}
     by_order = {}
     by_dorder = {}
@@ -3512,18 +3945,31 @@ def invariant_basis_catalog(expr, *, dimension: int | sp.Expr | None = None) -> 
     by_order = {k: tuple(v) for k, v in by_order.items()}
     by_dorder = {k: tuple(v) for k, v in by_dorder.items()}
     by_pair = {k: tuple(v) for k, v in by_pair.items()}
-    return _bounded_cache_set(_INVARIANT_CATALOG_CACHE, cache_key, InvariantBasisCatalog(tuple(elements), by_sig, by_order, by_dorder, by_pair))
+    return _bounded_cache_set(
+        _INVARIANT_CATALOG_CACHE,
+        cache_key,
+        InvariantBasisCatalog(tuple(elements), by_sig, by_order, by_dorder, by_pair),
+    )
 
 
-def reduce_to_invariant_basis(expr, catalog: InvariantBasisCatalog | None = None, *, dimension: int | sp.Expr | None = None, integration_by_parts: bool = False, with_report: bool = False):
-    reduced = canonical_tensor_expression(reduce_differential_curvature_invariants(expr, dimension=dimension), dimension=dimension).expr
-    trace = ['reduce_differential_curvature_invariants', 'canonical_tensor_expression']
+def reduce_to_invariant_basis(
+    expr,
+    catalog: InvariantBasisCatalog | None = None,
+    *,
+    dimension: int | sp.Expr | None = None,
+    integration_by_parts: bool = False,
+    with_report: bool = False,
+):
+    reduced = canonical_tensor_expression(
+        reduce_differential_curvature_invariants(expr, dimension=dimension), dimension=dimension
+    ).expr
+    trace = ["reduce_differential_curvature_invariants", "canonical_tensor_expression"]
     if integration_by_parts:
         reduced = _integration_by_parts_reduce(reduced, dimension=dimension)
-        trace.append('integration_by_parts')
+        trace.append("integration_by_parts")
     if catalog is None:
         catalog = invariant_basis_catalog(reduced, dimension=dimension)
-        trace.append('invariant_basis_catalog')
+        trace.append("invariant_basis_catalog")
     coeffs = {}
     seen_rests: dict[tuple[Any, ...], tuple[str, object]] = {}
     for term in _term_list(reduced):
@@ -3538,7 +3984,13 @@ def reduce_to_invariant_basis(expr, catalog: InvariantBasisCatalog | None = None
         sig, _canonical_rest = cached
         if sig in catalog.by_signature:
             coeffs[sig] = sp.simplify(coeffs.get(sig, sp.Integer(0)) + coeff)
-    rebuilt = _build_sum([coeffs[sig] * catalog.by_signature[sig].representative for sig in sorted(coeffs, key=structural_key) if coeffs[sig] != 0])
+    rebuilt = _build_sum(
+        [
+            coeffs[sig] * catalog.by_signature[sig].representative
+            for sig in sorted(coeffs, key=structural_key)
+            if coeffs[sig] != 0
+        ]
+    )
     result = canonical_tensor_expression(rebuilt, dimension=dimension)
     if with_report:
         matched = tuple(sorted((sig for sig in coeffs if coeffs[sig] != 0), key=structural_key))
@@ -3552,38 +4004,71 @@ def reduce_to_invariant_basis(expr, catalog: InvariantBasisCatalog | None = None
             {k: v for k, v in coeffs.items() if v != 0},
             tuple(trace),
             {
-                'original': _expr_provenance(expr, dimension=dimension, stage='basis_reduce_original'),
-                'final': _expr_provenance(result.expr, dimension=dimension, stage='basis_reduce_final'),
+                "original": _expr_provenance(expr, dimension=dimension, stage="basis_reduce_original"),
+                "final": _expr_provenance(result.expr, dimension=dimension, stage="basis_reduce_final"),
             },
         )
     return result
 
 
-def _bridge_via_canonical_core(obj, *, target: str, tensor_registry: Mapping[str, object] | None = None, bundle_map: Mapping[str, str] | None = None, bundle_dims: Mapping[str, int | sp.Expr] | None = None, bundle_name: str | None = None, dimension: int | sp.Expr | None = None):
+def _bridge_via_canonical_core(
+    obj,
+    *,
+    target: str,
+    tensor_registry: Mapping[str, object] | None = None,
+    bundle_map: Mapping[str, str] | None = None,
+    bundle_dims: Mapping[str, int | sp.Expr] | None = None,
+    bundle_name: str | None = None,
+    dimension: int | sp.Expr | None = None,
+):
     tgt = str(target).strip().lower()
-    if tgt == 'abstract':
+    if tgt == "abstract":
         try:
             from .tensor_indices import IndexedTensor, IndexedTensorExpr
-        except Exception:
+        except _EXPECTED_ALGEBRA_ERRORS:
             IndexedTensor = IndexedTensorExpr = tuple()
         if isinstance(obj, (IndexedTensor, IndexedTensorExpr)):
             converted = indexed_to_abstract(obj, bundle_dims=bundle_dims)
-            source_layer = 'indexed'
+            source_layer = "indexed"
         else:
             converted = component_to_abstract(obj, bundle_name=bundle_name)
-            source_layer = 'component'
-        canonical = canonical_tensor_expression(converted.expr if hasattr(converted, 'expr') else converted, dimension=dimension)
-        return canonical, source_layer, ('canonical_core=canonical_tensor_expression', 'bridge_relation=formal_via_canonical_core')
-    if tgt in {'indexed', 'component'}:
+            source_layer = "component"
+        canonical = canonical_tensor_expression(
+            converted.expr if hasattr(converted, "expr") else converted, dimension=dimension
+        )
+        return (
+            canonical,
+            source_layer,
+            ("canonical_core=canonical_tensor_expression", "bridge_relation=formal_via_canonical_core"),
+        )
+    if tgt in {"indexed", "component"}:
         if tensor_registry is None:
-            raise AbstractTensorCanonicalizationError('tensor_registry is required when bridging from abstract expressions.')
-        canonical_input = canonical_tensor_expression(obj.expr if hasattr(obj, 'expr') else obj, dimension=dimension).expr
+            raise AbstractTensorCanonicalizationError(
+                "tensor_registry is required when bridging from abstract expressions."
+            )
+        canonical_input = canonical_tensor_expression(
+            obj.expr if hasattr(obj, "expr") else obj, dimension=dimension
+        ).expr
         converted = abstract_to_indexed(canonical_input, tensor_registry=tensor_registry, bundle_map=bundle_map)
-        return converted, 'abstract', ('canonical_core=canonical_tensor_expression', 'bridge_relation=formal_via_canonical_core')
-    raise AbstractTensorCanonicalizationError(f'Unsupported bridge target: {target!r}')
+        return (
+            converted,
+            "abstract",
+            ("canonical_core=canonical_tensor_expression", "bridge_relation=formal_via_canonical_core"),
+        )
+    raise AbstractTensorCanonicalizationError(f"Unsupported bridge target: {target!r}")
 
 
-def bridge_tensor_expression(obj, *, target: str, tensor_registry: Mapping[str, object] | None = None, bundle_map: Mapping[str, str] | None = None, bundle_dims: Mapping[str, int | sp.Expr] | None = None, bundle_name: str | None = None, dimension: int | sp.Expr | None = None, with_report: bool = False):
+def bridge_tensor_expression(
+    obj,
+    *,
+    target: str,
+    tensor_registry: Mapping[str, object] | None = None,
+    bundle_map: Mapping[str, str] | None = None,
+    bundle_dims: Mapping[str, int | sp.Expr] | None = None,
+    bundle_name: str | None = None,
+    dimension: int | sp.Expr | None = None,
+    with_report: bool = False,
+):
     converted, src, notes = _bridge_via_canonical_core(
         obj,
         target=target,
@@ -3593,9 +4078,13 @@ def bridge_tensor_expression(obj, *, target: str, tensor_registry: Mapping[str, 
         bundle_name=bundle_name,
         dimension=dimension,
     )
-    source_obj = obj if src != 'abstract' else canonical_tensor_expression(obj.expr if hasattr(obj, 'expr') else obj, dimension=dimension).expr
+    source_obj = (
+        obj
+        if src != "abstract"
+        else canonical_tensor_expression(obj.expr if hasattr(obj, "expr") else obj, dimension=dimension).expr
+    )
     source_fp = _tensor_expr_key_for_abstract(source_obj, dimension=dimension, layer=src)
-    target_obj = converted.expr if hasattr(converted, 'expr') else converted
+    target_obj = converted.expr if hasattr(converted, "expr") else converted
     target_layer = str(target).strip().lower()
     target_fp = _tensor_expr_key_for_abstract(target_obj, dimension=dimension, layer=target_layer)
     report = BridgeConversionReport(
@@ -3604,7 +4093,7 @@ def bridge_tensor_expression(obj, *, target: str, tensor_registry: Mapping[str, 
         source_obj,
         converted,
         tuple(notes),
-        'formal_via_canonical_core',
+        "formal_via_canonical_core",
         source_fp,
         target_fp,
         _tensor_head_names(source_obj),
@@ -3615,18 +4104,46 @@ def bridge_tensor_expression(obj, *, target: str, tensor_registry: Mapping[str, 
     return (converted, report) if with_report else converted
 
 
-def roundtrip_bridge(obj, *, tensor_registry: Mapping[str, object] | None = None, bundle_name: str | None = None, bundle_map: Mapping[str, str] | None = None, dimension: int | sp.Expr | None = None):
-    abstract_obj = bridge_tensor_expression(obj, target='abstract', bundle_name=bundle_name, dimension=dimension)
+def roundtrip_bridge(
+    obj,
+    *,
+    tensor_registry: Mapping[str, object] | None = None,
+    bundle_name: str | None = None,
+    bundle_map: Mapping[str, str] | None = None,
+    dimension: int | sp.Expr | None = None,
+):
+    abstract_obj = bridge_tensor_expression(obj, target="abstract", bundle_name=bundle_name, dimension=dimension)
     if tensor_registry is None:
         return abstract_obj
-    return bridge_tensor_expression(abstract_obj.expr if hasattr(abstract_obj, 'expr') else abstract_obj, target='indexed', tensor_registry=tensor_registry, bundle_map=bundle_map, dimension=dimension)
+    return bridge_tensor_expression(
+        abstract_obj.expr if hasattr(abstract_obj, "expr") else abstract_obj,
+        target="indexed",
+        tensor_registry=tensor_registry,
+        bundle_map=bundle_map,
+        dimension=dimension,
+    )
 
 
-def reduce_component_via_abstract(obj, *, tensor_registry: Mapping[str, object], bundle_name: str | None = None, bundle_map: Mapping[str, str] | None = None, dimension: int | sp.Expr | None = None, library: str | CurvatureIdentityLibrary = 'full', with_report: bool = False):
-    abstract_obj, bridge_report = bridge_tensor_expression(obj, target='abstract', bundle_name=bundle_name, with_report=True)
-    reduced, lib_report = apply_curvature_identity_library(abstract_obj.expr, library=library, dimension=dimension, with_report=True)
+def reduce_component_via_abstract(
+    obj,
+    *,
+    tensor_registry: Mapping[str, object],
+    bundle_name: str | None = None,
+    bundle_map: Mapping[str, str] | None = None,
+    dimension: int | sp.Expr | None = None,
+    library: str | CurvatureIdentityLibrary = "full",
+    with_report: bool = False,
+):
+    abstract_obj, bridge_report = bridge_tensor_expression(
+        obj, target="abstract", bundle_name=bundle_name, with_report=True
+    )
+    reduced, lib_report = apply_curvature_identity_library(
+        abstract_obj.expr, library=library, dimension=dimension, with_report=True
+    )
     reduced = canonical_reduce_by_hypergraph(reduced.expr, dimension=dimension)
-    pushed, push_report = bridge_tensor_expression(reduced.expr, target='indexed', tensor_registry=tensor_registry, bundle_map=bundle_map, with_report=True)
+    pushed, push_report = bridge_tensor_expression(
+        reduced.expr, target="indexed", tensor_registry=tensor_registry, bundle_map=bundle_map, with_report=True
+    )
     if with_report:
         return pushed, (bridge_report, lib_report, push_report)
     return pushed

@@ -100,3 +100,8 @@ The tour is the shortest end-to-end example for new users. It covers coordinate 
 ## Choosing a starting layer
 
 Start with `tensoratlas.core` for explicit component and coordinate calculations. Use `tensoratlas.relativity` for metric-derived curvature and geodesic workflows. Use differential forms and tensor-valued forms for exterior-calculus or Cartan-style calculations. Use the abstract/indexed tensor APIs when expression equivalence, dummy-index handling, and symbolic identities are the main goal.
+
+
+## Algebraic tensor geometry
+
+Exact rank-one and matrix workflows require only SymPy. Install `tensoratlas[decomposition]` for NumPy-backed higher-order numerical CP/Waring decomposition. See [Algebraic tensor geometry](algebraic_tensor_geometry.md) and run `python examples/algebraic_tensor_geometry.py` for a compact exact workflow.

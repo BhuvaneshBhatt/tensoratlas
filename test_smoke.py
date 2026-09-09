@@ -43,13 +43,10 @@ def main() -> None:
         polar_to_cartesian,
     )
 
-    assert sp.simplify(
-        transformed_scalar - (x**2 + y**2)
-    ) == 0
+    assert sp.simplify(transformed_scalar - (x**2 + y**2)) == 0
 
     print("PASS: coordinate transformation")
     print("      r^2 ->", transformed_scalar)
-
 
     # ------------------------------------------------------------
     # 2. Tensor product and contraction
@@ -79,7 +76,6 @@ def main() -> None:
 
     print("PASS: tensor product + contraction")
     print("      components =", contracted.components)
-
 
     # ------------------------------------------------------------
     # 3. Differential-form wedge product
@@ -113,7 +109,6 @@ def main() -> None:
         two_form.metadata["basis_labels"],
     )
 
-
     # ------------------------------------------------------------
     # 4. Curvature of a two-sphere
     #
@@ -133,9 +128,7 @@ def main() -> None:
 
     curvature = scalar_curvature(sphere)
 
-    assert sp.simplify(
-        curvature - 2 / radius**2
-    ) == 0
+    assert sp.simplify(curvature - 2 / radius**2) == 0
 
     gamma_theta_phiphi = christoffel_component(
         sphere,
@@ -144,13 +137,9 @@ def main() -> None:
         1,
     )
 
-    expected_gamma = (
-        -sp.sin(sphere_theta) * sp.cos(sphere_theta)
-    )
+    expected_gamma = -sp.sin(sphere_theta) * sp.cos(sphere_theta)
 
-    assert sp.simplify(
-        gamma_theta_phiphi - expected_gamma
-    ) == 0
+    assert sp.simplify(gamma_theta_phiphi - expected_gamma) == 0
 
     print("PASS: two-sphere curvature")
     print("      scalar curvature =", curvature)
@@ -158,7 +147,6 @@ def main() -> None:
         "      Gamma^theta_{phi phi} =",
         gamma_theta_phiphi,
     )
-
 
     # ------------------------------------------------------------
     # 5. Euclidean geometric algebra Cl(2, 0)
@@ -193,7 +181,6 @@ def main() -> None:
         anticommutator.is_zero(),
     )
     print("      e1 ^ e2 =", bivector.coeffs)
-
 
     # ------------------------------------------------------------
     # All selected subsystems behaved as expected.

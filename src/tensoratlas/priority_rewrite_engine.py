@@ -1,10 +1,11 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping, Sequence
 
 import sympy as sp
+
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
 
 
 @dataclass(frozen=True)
@@ -84,10 +85,14 @@ def rewrite_term_key(term: Any) -> tuple[Any, ...]:
             tuple(sorted(k for k, v in _tensor_md(term).items() if v)),
         )
     if cls == "IndexedTensorExpr":
-        return ("IndexedTensorExpr", getattr(term, "op", None), tuple(rewrite_term_key(a) for a in getattr(term, "args", ())))
+        return (
+            "IndexedTensorExpr",
+            getattr(term, "op", None),
+            tuple(rewrite_term_key(a) for a in getattr(term, "args", ())),
+        )
     try:
         return ("sympy", sp.srepr(sp.sympify(term)))
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return ("repr", repr(term))
 
 
@@ -122,7 +127,9 @@ def _is_metric_like(term: Any) -> bool:
     return bool(md.get("metric") or nm in {"g", "metric"})
 
 
-def _orbit_reduce(weighted_terms: list[tuple[sp.Expr, Any]], key_fn, threshold: int) -> tuple[list[tuple[sp.Expr, Any]], bool]:
+def _orbit_reduce(
+    weighted_terms: list[tuple[sp.Expr, Any]], key_fn, threshold: int
+) -> tuple[list[tuple[sp.Expr, Any]], bool]:
     buckets = {}
     rest = []
     for c, t in weighted_terms:
@@ -237,7 +244,9 @@ def ordered_rules(rules: Sequence[PriorityRewriteRule] | None = None) -> tuple[P
     return tuple(sorted(rules, key=lambda r: (-r.priority, r.normal_order_key, r.name)))
 
 
-def priority_rewrite_reduce(expr_or_terms: Any, *, rules: Sequence[PriorityRewriteRule] | None = None, max_iterations: int = 12) -> PriorityRewriteEngineReport:
+def priority_rewrite_reduce(
+    expr_or_terms: Any, *, rules: Sequence[PriorityRewriteRule] | None = None, max_iterations: int = 12
+) -> PriorityRewriteEngineReport:
     current = normalize_linear_combination(_weighted_terms(expr_or_terms))
     applied: list[str] = []
     rules_ord = ordered_rules(rules)

@@ -6,14 +6,14 @@ from tensoratlas import (
     ScalarField,
     VectorField,
     coordinate_chart,
+    sparse_tensor,
     tensor_from_components,
-    tensor_to_structured,
     tensor_from_structured,
+    tensor_interop_report,
     tensor_metadata,
     tensor_rebuild_like,
     tensor_roundtrip_structured,
-    tensor_interop_report,
-    sparse_tensor,
+    tensor_to_structured,
 )
 
 

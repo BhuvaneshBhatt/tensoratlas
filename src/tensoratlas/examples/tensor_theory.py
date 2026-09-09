@@ -65,7 +65,9 @@ def basis_change_example() -> dict[str, object]:
     covector_new = covector_old * old_to_new_basis
     linear_map_new = new_components_from_old * linear_map_old * old_to_new_basis
 
-    vector_consistency = sp.simplify(new_components_from_old * (linear_map_old * vector_old) - linear_map_new * vector_new)
+    vector_consistency = sp.simplify(
+        new_components_from_old * (linear_map_old * vector_old) - linear_map_new * vector_new
+    )
     pairing_old = (covector_old * vector_old)[0]
     pairing_new = (covector_new * vector_new)[0]
     return {
@@ -102,7 +104,12 @@ def metric_raising_lowering_example() -> dict[str, object]:
     vector = sp.Matrix([v_r, v_theta])
     lowered = metric * vector
     raised = metric.inv() * lowered
-    return {"metric": metric, "vector": vector, "lowered": lowered, "raise_lower_residual": sp.simplify(raised - vector)}
+    return {
+        "metric": metric,
+        "vector": vector,
+        "lowered": lowered,
+        "raise_lower_residual": sp.simplify(raised - vector),
+    }
 
 
 def metric_pullback_example() -> dict[str, object]:

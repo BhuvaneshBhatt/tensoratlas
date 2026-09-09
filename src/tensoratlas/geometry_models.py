@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -10,8 +9,8 @@ from .geometry_components import component_geometry_report
 from .semantic_ir import (
     TensorExpr,
     compile_tensor_expr,
-    normalize_tensor_expr,
     materialize_tensor_expr,
+    normalize_tensor_expr,
 )
 
 
@@ -79,7 +78,9 @@ def _symbolic_zero_tensor(rank: int, dim: int):
     return out
 
 
-def _build_symbolic_connection(chart, *, kind: str = "levi_civita", torsion_free: bool = True, metric_compatible: bool = True) -> SymbolicConnection:
+def _build_symbolic_connection(
+    chart, *, kind: str = "levi_civita", torsion_free: bool = True, metric_compatible: bool = True
+) -> SymbolicConnection:
     dim = chart.dimension
     coeffs = _symbolic_zero_tensor(3, dim)
     return SymbolicConnection(
@@ -204,7 +205,7 @@ def execute_geometry_maturation(
 ) -> GeometryMaturationReport:
     chart = getattr(obj, "chart", None)
     if chart is None:
-        raise ValueError("Phase E currently expects an object with a chart attribute, such as a component tensor field.")
+        raise ValueError("expected an object with a chart attribute, such as a component tensor field.")
     geometry = build_geometry_model(
         chart,
         kind=kind,

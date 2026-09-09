@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -7,8 +6,10 @@ from typing import Any, Mapping
 
 import sympy as sp
 
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
+from .canonicalization_core import _index_name, _index_objects, _index_var, _tensor_md, _tensor_name, _tensor_variance
 from .semantic_core import compile_semantic_node, normalize_semantic_node, semantic_node_fingerprint
-from .canonicalization_core import _tensor_name, _tensor_variance, _tensor_md, _index_objects, _index_name, _index_var
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,7 @@ class SignedContractionCanonicalizationReport:
 
 def _whole_tree_index_histogram(expr: Any) -> Mapping[str, int]:
     counts: dict[str, int] = {}
+
     def walk(obj: Any):
         cls = type(obj).__name__
         if cls == "IndexedTensor":
@@ -30,12 +32,14 @@ def _whole_tree_index_histogram(expr: Any) -> Mapping[str, int]:
         elif cls == "IndexedTensorExpr":
             for a in getattr(obj, "args", ()):
                 walk(a)
+
     walk(expr)
     return counts
 
 
 def _collect_tree_index_names(expr: Any) -> tuple[str, ...]:
     out: list[str] = []
+
     def walk(obj: Any):
         cls = type(obj).__name__
         if cls == "IndexedTensor":
@@ -44,6 +48,7 @@ def _collect_tree_index_names(expr: Any) -> tuple[str, ...]:
         elif cls == "IndexedTensorExpr":
             for a in getattr(obj, "args", ()):
                 walk(a)
+
     walk(expr)
     return tuple(out)
 
@@ -97,18 +102,29 @@ def _signed_slot_orbits(term: Any):
         for p in permutations(idx, 3):
             add_perm(p)
 
-    if n == 4 and (md.get("riemann") or md.get("bianchi") or md.get("pair_symmetric") or md.get("antisymmetric") or md.get("weyl")):
+    if n == 4 and (
+        md.get("riemann") or md.get("bianchi") or md.get("pair_symmetric") or md.get("antisymmetric") or md.get("weyl")
+    ):
         a, b, c, d = idx
         base = [
-            (a,b,c,d), (b,a,c,d), (a,b,d,c), (b,a,d,c),
-            (c,d,a,b), (d,c,a,b), (c,d,b,a), (d,c,b,a),
-            (a,c,d,b), (a,d,b,c), (b,c,d,a), (b,d,a,c),
+            (a, b, c, d),
+            (b, a, c, d),
+            (a, b, d, c),
+            (b, a, d, c),
+            (c, d, a, b),
+            (d, c, a, b),
+            (c, d, b, a),
+            (d, c, b, a),
+            (a, c, d, b),
+            (a, d, b, c),
+            (b, c, d, a),
+            (b, d, a, c),
         ]
         for p in base:
             sign = 1
             if md.get("antisymmetric"):
-                first_swap = (p[0] is b and p[1] is a)
-                second_swap = (p[2] is d and p[3] is c)
+                first_swap = p[0] is b and p[1] is a
+                second_swap = p[2] is d and p[3] is c
                 if first_swap ^ second_swap:
                     sign = -1
             cands.add((tuple(p), sign))
@@ -120,7 +136,9 @@ def _renumber_global(indices, global_map: Mapping[str, str]) -> tuple[tuple[str,
     return tuple((_index_var(idx), global_map[_index_name(idx)]) for idx in indices)
 
 
-def _signed_tensor_key(term: Any, *, global_counts: Mapping[str, int], global_map: Mapping[str, str]) -> tuple[Any, ...]:
+def _signed_tensor_key(
+    term: Any, *, global_counts: Mapping[str, int], global_map: Mapping[str, str]
+) -> tuple[Any, ...]:
     candidates = []
     for orbit, sign in _signed_slot_orbits(term):
         base = _renumber_global(orbit, global_map)
@@ -148,7 +166,9 @@ def _signed_tensor_key(term: Any, *, global_counts: Mapping[str, int], global_ma
     )
 
 
-def signed_contraction_canonical_key(expr: Any, *, global_counts: Mapping[str, int] | None = None, global_map: Mapping[str, str] | None = None) -> tuple[Any, ...]:
+def signed_contraction_canonical_key(
+    expr: Any, *, global_counts: Mapping[str, int] | None = None, global_map: Mapping[str, str] | None = None
+) -> tuple[Any, ...]:
     if global_counts is None:
         global_counts = _whole_tree_index_histogram(expr)
     if global_map is None:
@@ -159,13 +179,15 @@ def signed_contraction_canonical_key(expr: Any, *, global_counts: Mapping[str, i
     if cls == "IndexedTensorExpr":
         op = getattr(expr, "op", None)
         args = list(getattr(expr, "args", ()))
-        child_keys = [signed_contraction_canonical_key(a, global_counts=global_counts, global_map=global_map) for a in args]
+        child_keys = [
+            signed_contraction_canonical_key(a, global_counts=global_counts, global_map=global_map) for a in args
+        ]
         if op in {"add", "tensor_product", "mul"}:
             child_keys = sorted(child_keys, key=repr)
         return ("IndexedTensorExpr", op, tuple(child_keys))
     try:
         return ("sympy", sp.srepr(sp.sympify(expr)))
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return ("repr", repr(expr))
 
 

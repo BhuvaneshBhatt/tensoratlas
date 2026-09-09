@@ -5,9 +5,11 @@ from typing import Any, Mapping, Sequence
 
 import sympy as sp
 
-from .charts import CoordinateChart
-from .variational_workflows import variational_derivative
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
 from .exterior_geometry import ExteriorFormNF
+from .realizations.coordinate_charts import CoordinateChart
+from .variational_workflows import variational_derivative
 
 
 @dataclass(frozen=True)
@@ -66,10 +68,8 @@ class HypersurfaceGeometryReport:
     provenance: Mapping[str, Any] = field(default_factory=dict)
 
 
-
 def _coords(chart: CoordinateChart, coordinates: Sequence[sp.Symbol] | None = None) -> tuple[sp.Symbol, ...]:
     return tuple(coordinates) if coordinates is not None else tuple(chart.symbols())
-
 
 
 def _refine_with_chart_assumptions(chart: CoordinateChart, expr: Any, coords: tuple[sp.Symbol, ...]) -> sp.Expr:
@@ -78,16 +78,16 @@ def _refine_with_chart_assumptions(chart: CoordinateChart, expr: Any, coords: tu
     if assumptions is not None:
         try:
             out = sp.refine(out, assumptions)
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             pass
         for rel in assumptions.atoms(sp.StrictGreaterThan, sp.GreaterThan, sp.StrictLessThan, sp.LessThan):
-            lhs = getattr(rel, 'lhs', None)
-            rhs = getattr(rel, 'rhs', None)
+            lhs = getattr(rel, "lhs", None)
+            rhs = getattr(rel, "rhs", None)
             if lhs not in coords or rhs != 0:
                 continue
-            if rel.rel_op in {'>', '>='}:
+            if rel.rel_op in {">", ">="}:
                 out = out.xreplace({sp.Abs(lhs): lhs})
-            elif rel.rel_op in {'<', '<='}:
+            elif rel.rel_op in {"<", "<="}:
                 out = out.xreplace({sp.Abs(lhs): -lhs})
     return sp.simplify(out)
 
@@ -114,14 +114,17 @@ def metric_density(
     )
 
 
-
 def metric_volume_form(chart: CoordinateChart, coordinates: Sequence[sp.Symbol] | None = None) -> ExteriorFormNF:
     coords = _coords(chart, coordinates)
     coeff = _refine_with_chart_assumptions(chart, chart.volume_density(coords), coords)
     labels = tuple(str(c) for c in coords)
     blade = tuple(range(chart.dimension))
-    return ExteriorFormNF(chart.dimension, {blade: sp.simplify(coeff)}, basis_labels=labels, metadata={"chart": chart.chart_name, "kind": "volume_form"})
-
+    return ExteriorFormNF(
+        chart.dimension,
+        {blade: sp.simplify(coeff)},
+        basis_labels=labels,
+        metadata={"chart": chart.chart_name, "kind": "volume_form"},
+    )
 
 
 def covariant_variational_problem(
@@ -161,23 +164,21 @@ def covariant_variational_problem(
     )
 
 
-
 def _truncate_series(expr: sp.Expr, parameter: sp.Symbol, order: int) -> sp.Expr:
     expr = sp.expand(sp.sympify(expr))
     try:
         return sp.expand(sp.series(expr, parameter, 0, order + 1).removeO())
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         try:
             poly = sp.Poly(expr, parameter)
             total = sp.Integer(0)
             for power, coeff in poly.terms():
                 p = power[0] if isinstance(power, tuple) else power
                 if p <= order:
-                    total += coeff * parameter ** p
+                    total += coeff * parameter**p
             return sp.expand(total)
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             return expr
-
 
 
 def perturb_metric_geometry(
@@ -213,10 +214,10 @@ def perturb_metric_geometry(
             for c in range(dim):
                 val = sp.Integer(0)
                 for m in range(dim):
-                    val += sp.Rational(1, 2) * ginv[a, m] * (
-                        sp.diff(g[m, c], coords[b])
-                        + sp.diff(g[m, b], coords[c])
-                        - sp.diff(g[b, c], coords[m])
+                    val += (
+                        sp.Rational(1, 2)
+                        * ginv[a, m]
+                        * (sp.diff(g[m, c], coords[b]) + sp.diff(g[m, b], coords[c]) - sp.diff(g[b, c], coords[m]))
                     )
                 col.append(_truncate_series(sp.simplify(sp.expand(val)), eps, order))
             row.append(tuple(col))
@@ -234,7 +235,6 @@ def perturb_metric_geometry(
         christoffel_symbols=tuple(gamma),
         provenance={"chart": chart.chart_name, "metric_name": chart.metric_name},
     )
-
 
 
 def coordinate_hypersurface_geometry(
@@ -259,13 +259,19 @@ def coordinate_hypersurface_geometry(
         if i == fixed_index:
             continue
         if sp.simplify(g[fixed_index, i]) != 0 or sp.simplify(g[i, fixed_index]) != 0:
-            raise NotImplementedError("coordinate_hypersurface_geometry currently requires a coordinate-orthogonal hypersurface")
+            raise NotImplementedError(
+                "coordinate_hypersurface_geometry currently requires a coordinate-orthogonal hypersurface"
+            )
     induced_indices = tuple(i for i in range(dim) if i != fixed_index)
     induced_coords = tuple(coords[i] for i in induced_indices)
     h = g.extract(induced_indices, induced_indices)
     gnn = sp.simplify(g[fixed_index, fixed_index])
-    normal_covector = tuple(sp.Integer(0) if i != fixed_index else sp.simplify(sp.sqrt(sp.Abs(gnn))) for i in range(dim))
-    normal_vector = tuple(sp.Integer(0) if i != fixed_index else sp.simplify(1 / sp.sqrt(sp.Abs(gnn))) for i in range(dim))
+    normal_covector = tuple(
+        sp.Integer(0) if i != fixed_index else sp.simplify(sp.sqrt(sp.Abs(gnn))) for i in range(dim)
+    )
+    normal_vector = tuple(
+        sp.Integer(0) if i != fixed_index else sp.simplify(1 / sp.sqrt(sp.Abs(gnn))) for i in range(dim)
+    )
     n_contra = normal_vector[fixed_index]
     K = sp.Matrix(
         len(induced_indices),
@@ -273,14 +279,23 @@ def coordinate_hypersurface_geometry(
         lambda a, b: sp.simplify(sp.Rational(1, 2) * n_contra * sp.diff(h[a, b], coords[fixed_index])),
     )
     h_inv = sp.simplify(h.inv())
-    mean = sp.simplify(sum(h_inv[i, j] * K[i, j] for i in range(h.rows) for j in range(h.cols))) if h.rows else sp.Integer(0)
+    mean = (
+        sp.simplify(sum(h_inv[i, j] * K[i, j] for i in range(h.rows) for j in range(h.cols)))
+        if h.rows
+        else sp.Integer(0)
+    )
     level_subs = {coords[fixed_index]: sp.sympify(level)}
     h_level = h.applyfunc(lambda e: sp.simplify(e.subs(level_subs)))
     K_level = K.applyfunc(lambda e: sp.simplify(e.subs(level_subs)))
     det_h = sp.simplify(h_level.det()) if h_level.rows else sp.Integer(1)
     vol = sp.simplify(sp.sqrt(sp.Abs(det_h)))
     blade = tuple(range(len(induced_indices)))
-    vol_form = ExteriorFormNF(len(induced_indices), {blade: vol}, basis_labels=tuple(str(c) for c in induced_coords), metadata={"chart": chart.chart_name, "kind": "hypersurface_volume_form"})
+    vol_form = ExteriorFormNF(
+        len(induced_indices),
+        {blade: vol},
+        basis_labels=tuple(str(c) for c in induced_coords),
+        metadata={"chart": chart.chart_name, "kind": "hypersurface_volume_form"},
+    )
     return HypersurfaceGeometryReport(
         chart_name=chart.chart_name,
         fixed_coordinate=coords[fixed_index],

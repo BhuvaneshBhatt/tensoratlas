@@ -1,13 +1,13 @@
 from tensoratlas.abstract_tensor import (
     Index,
+    antisymmetrize_indices,
+    decompose_curvature_expression,
+    decompose_riemann_curvature,
     index_type,
-    tensor_head,
     riemann_tensor_head,
     symmetrize_indices,
-    antisymmetrize_indices,
+    tensor_head,
     young_project_indices,
-    decompose_riemann_curvature,
-    decompose_curvature_expression,
 )
 
 

@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from itertools import product
 from functools import lru_cache
+from itertools import product
 from typing import Iterable, Sequence
 
 import sympy as sp
 
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
+from .simplification_core import canonical_simplify, light_simplify
 from .symbolic_decision import is_equal, is_zero
-from .simplification_core import light_simplify, canonical_simplify
 
 TNF_SIMPLIFY_INNER = False
 
@@ -28,7 +30,7 @@ def tnf_iter_indices(shape: tuple[int, ...]):
     return [()] if not shape else product(*[range(s) for s in shape])
 
 
-def tnf_build_array(shape: tuple[int, ...], value_func) -> 'TNFTensorArray':
+def tnf_build_array(shape: tuple[int, ...], value_func) -> "TNFTensorArray":
     if not shape:
         return TNFTensorArray((), (_tnf_simplify_expr(value_func(())),))
     entries = []
@@ -37,22 +39,31 @@ def tnf_build_array(shape: tuple[int, ...], value_func) -> 'TNFTensorArray':
     return TNFTensorArray(shape, tuple(entries))
 
 
-def tnf_map_array(array: 'TNFTensorArray', func) -> 'TNFTensorArray':
+def tnf_map_array(array: "TNFTensorArray", func) -> "TNFTensorArray":
     return TNFTensorArray(array.shape, tuple(_tnf_simplify_expr(func(entry)) for entry in array.entries))
 
 
 def tnf_scalar_array(expr, *, cleaner=None) -> "TNFTensorArray":
     if cleaner is None:
-        cleaner = _tnf_cleanup
+        cleaner = _tnf_simplify_expr
     return TNFTensorArray((), (cleaner(expr),))
 
 
-def tnf_build_matrix(rows: int, cols: int, value_func) -> 'TNFMatrix':
-    return TNFMatrix(rows, cols, tuple(tuple(_tnf_simplify_expr(value_func(i, j)) for j in range(cols)) for i in range(rows)))
+def tnf_build_matrix(rows: int, cols: int, value_func) -> "TNFMatrix":
+    return TNFMatrix(
+        rows, cols, tuple(tuple(_tnf_simplify_expr(value_func(i, j)) for j in range(cols)) for i in range(rows))
+    )
 
 
-def tnf_map_matrix(matrix: 'TNFMatrix', func) -> 'TNFMatrix':
-    return TNFMatrix(matrix.rows, matrix.cols, tuple(tuple(_tnf_simplify_expr(func(matrix.entries[i][j])) for j in range(matrix.cols)) for i in range(matrix.rows)))
+def tnf_map_matrix(matrix: "TNFMatrix", func) -> "TNFMatrix":
+    return TNFMatrix(
+        matrix.rows,
+        matrix.cols,
+        tuple(
+            tuple(_tnf_simplify_expr(func(matrix.entries[i][j])) for j in range(matrix.cols))
+            for i in range(matrix.rows)
+        ),
+    )
 
 
 def _is_sequence_like(value) -> bool:
@@ -60,9 +71,9 @@ def _is_sequence_like(value) -> bool:
 
 
 def _is_scalar_like(value) -> bool:
-    return isinstance(value, (TNFScalarAtom, sp.Expr, int, float, complex)) and not isinstance(value, (TNFMatrix, TNFTensorArray))
-
-
+    return isinstance(value, (TNFScalarAtom, sp.Expr, int, float, complex)) and not isinstance(
+        value, (TNFMatrix, TNFTensorArray)
+    )
 
 
 def _tnf_zero_matrix(rows: int, cols: int) -> list[list[sp.Expr]]:
@@ -75,8 +86,7 @@ def _tnf_eye(size: int) -> list[list[sp.Expr]]:
 
 def _tnf_minor_entries(entries: tuple[tuple[sp.Expr, ...], ...], row: int, col: int) -> tuple[tuple[sp.Expr, ...], ...]:
     return tuple(
-        tuple(entries[i][j] for j in range(len(entries[0])) if j != col)
-        for i in range(len(entries)) if i != row
+        tuple(entries[i][j] for j in range(len(entries[0])) if j != col) for i in range(len(entries)) if i != row
     )
 
 
@@ -99,7 +109,7 @@ def _tnf_det_recursive_entries(entries: tuple[tuple[sp.Expr, ...], ...]) -> sp.E
 
 def _tnf_bareiss_det(matrix: "TNFMatrix") -> sp.Expr:
     if matrix.rows != matrix.cols:
-        raise ValueError('Determinant requires a square matrix.')
+        raise ValueError("Determinant requires a square matrix.")
     n = matrix.rows
     if n == 0:
         return sp.Integer(1)
@@ -131,7 +141,7 @@ def _tnf_bareiss_det(matrix: "TNFMatrix") -> sp.Expr:
 
 def _tnf_adjugate(matrix: "TNFMatrix") -> "TNFMatrix":
     if matrix.rows != matrix.cols:
-        raise ValueError('Adjugate requires a square matrix.')
+        raise ValueError("Adjugate requires a square matrix.")
     n = matrix.rows
     if n == 0:
         return TNFMatrix(0, 0, tuple())
@@ -140,13 +150,15 @@ def _tnf_adjugate(matrix: "TNFMatrix") -> "TNFMatrix":
     return tnf_build_matrix(
         n,
         n,
-        lambda i, j: _tnf_simplify_expr(((-1) ** (i + j)) * _tnf_det_recursive_entries(_tnf_minor_entries(matrix.entries, j, i))),
+        lambda i, j: _tnf_simplify_expr(
+            ((-1) ** (i + j)) * _tnf_det_recursive_entries(_tnf_minor_entries(matrix.entries, j, i))
+        ),
     )
 
 
 def _tnf_gauss_jordan_inverse(matrix: "TNFMatrix") -> "TNFMatrix":
     if matrix.rows != matrix.cols:
-        raise ValueError('Matrix inverse requires a square matrix.')
+        raise ValueError("Matrix inverse requires a square matrix.")
     n = matrix.rows
     left = [list(row) for row in matrix.entries]
     right = _tnf_eye(n)
@@ -157,7 +169,7 @@ def _tnf_gauss_jordan_inverse(matrix: "TNFMatrix") -> "TNFMatrix":
                 pivot_row = r
                 break
         if pivot_row is None:
-            raise ValueError('Matrix is singular.')
+            raise ValueError("Matrix is singular.")
         if pivot_row != col:
             left[col], left[pivot_row] = left[pivot_row], left[col]
             right[col], right[pivot_row] = right[pivot_row], right[col]
@@ -177,7 +189,7 @@ def _tnf_gauss_jordan_inverse(matrix: "TNFMatrix") -> "TNFMatrix":
 
 def _tnf_trace(matrix: "TNFMatrix") -> sp.Expr:
     if matrix.rows != matrix.cols:
-        raise ValueError('Trace requires a square matrix.')
+        raise ValueError("Trace requires a square matrix.")
     return _tnf_simplify_expr(sum(matrix.entries[i][i] for i in range(matrix.rows)))
 
 
@@ -238,11 +250,15 @@ def _tnf_nullspace_basis(matrix: "TNFMatrix") -> list[list[sp.Expr]]:
 
 
 def _tnf_column_basis(matrix: "TNFMatrix", pivot_cols: list[int]) -> "TNFMatrix":
-    return TNFMatrix(matrix.rows, len(pivot_cols), tuple(tuple(matrix.entries[i][j] for j in pivot_cols) for i in range(matrix.rows)))
+    return TNFMatrix(
+        matrix.rows, len(pivot_cols), tuple(tuple(matrix.entries[i][j] for j in pivot_cols) for i in range(matrix.rows))
+    )
 
 
 def _tnf_row_basis_from_rref(rref_rows: list[list[sp.Expr]], rank: int, cols: int) -> "TNFMatrix":
-    return TNFMatrix(rank, cols, tuple(tuple(_tnf_simplify_expr(rref_rows[i][j]) for j in range(cols)) for i in range(rank)))
+    return TNFMatrix(
+        rank, cols, tuple(tuple(_tnf_simplify_expr(rref_rows[i][j]) for j in range(cols)) for i in range(rank))
+    )
 
 
 def _tnf_rank_decomposition(matrix: "TNFMatrix") -> tuple["TNFMatrix", "TNFMatrix", int]:
@@ -256,20 +272,28 @@ def _tnf_rank_decomposition(matrix: "TNFMatrix") -> tuple["TNFMatrix", "TNFMatri
 def _tnf_general_pinv(matrix: "TNFMatrix") -> "TNFMatrix":
     C, F, rank = _tnf_rank_decomposition(matrix)
     if rank == 0:
-        return TNFMatrix(matrix.cols, matrix.rows, tuple(tuple(sp.Integer(0) for _ in range(matrix.rows)) for _ in range(matrix.cols)))
+        return TNFMatrix(
+            matrix.cols,
+            matrix.rows,
+            tuple(tuple(sp.Integer(0) for _ in range(matrix.rows)) for _ in range(matrix.cols)),
+        )
     left = (C.T @ C).inv()
     right = (F @ F.T).inv()
     return F.T @ right @ left @ C.T
 
 
-
-
 def _tnf_matrix_power(matrix: "TNFMatrix", exponent: int) -> "TNFMatrix":
     if matrix.rows != matrix.cols:
-        raise ValueError('Matrix powers require a square matrix.')
+        raise ValueError("Matrix powers require a square matrix.")
     if exponent < 0:
-        raise ValueError('Matrix powers require a nonnegative exponent.')
-    result = TNFMatrix(matrix.rows, matrix.cols, tuple(tuple(sp.Integer(1) if i == j else sp.Integer(0) for j in range(matrix.cols)) for i in range(matrix.rows)))
+        raise ValueError("Matrix powers require a nonnegative exponent.")
+    result = TNFMatrix(
+        matrix.rows,
+        matrix.cols,
+        tuple(
+            tuple(sp.Integer(1) if i == j else sp.Integer(0) for j in range(matrix.cols)) for i in range(matrix.rows)
+        ),
+    )
     base = matrix
     exp = exponent
     while exp:
@@ -286,13 +310,18 @@ def _tnf_matrix_from_columns(columns: list[list[sp.Expr]], rows: int | None = No
         r = 0 if rows is None else rows
         return TNFMatrix(r, 0, tuple(() for _ in range(r)))
     r = len(columns[0]) if rows is None else rows
-    return TNFMatrix(r, len(columns), tuple(tuple(_tnf_simplify_expr(columns[j][i]) for j in range(len(columns))) for i in range(r)))
+    return TNFMatrix(
+        r, len(columns), tuple(tuple(_tnf_simplify_expr(columns[j][i]) for j in range(len(columns))) for i in range(r))
+    )
 
 
 def _tnf_apply_matrix_to_vector(matrix: "TNFMatrix", vector: list[sp.Expr]) -> list[sp.Expr]:
     if matrix.cols != len(vector):
-        raise ValueError('Matrix/vector shapes are not compatible.')
-    return [_tnf_simplify_expr(sum(matrix.entries[i][j] * vector[j] for j in range(matrix.cols))) for i in range(matrix.rows)]
+        raise ValueError("Matrix/vector shapes are not compatible.")
+    return [
+        _tnf_simplify_expr(sum(matrix.entries[i][j] * vector[j] for j in range(matrix.cols)))
+        for i in range(matrix.rows)
+    ]
 
 
 def _tnf_vector_is_zero(vector: list[sp.Expr]) -> bool:
@@ -322,7 +351,9 @@ def _tnf_select_independent_vectors(vectors: list[list[sp.Expr]], rows: int | No
 
 def _tnf_jordan_chains_for_eigenvalue(matrix: "TNFMatrix", eigenvalue, multiplicity: int) -> list[list[list[sp.Expr]]]:
     n = matrix.rows
-    identity = TNFMatrix(n, n, tuple(tuple(sp.Integer(1) if i == j else sp.Integer(0) for j in range(n)) for i in range(n)))
+    identity = TNFMatrix(
+        n, n, tuple(tuple(sp.Integer(1) if i == j else sp.Integer(0) for j in range(n)) for i in range(n))
+    )
     nilpotent = matrix - eigenvalue * identity
     nilpotent_powers = {0: identity}
     kernels: dict[int, list[list[sp.Expr]]] = {0: []}
@@ -372,11 +403,12 @@ def _tnf_jordan_block(eigenvalue, size: int) -> sp.Matrix:
             block[i, i + 1] = 1
     return block
 
+
 def _tnf_charpoly_expr(matrix: "TNFMatrix", lam=None) -> sp.Expr:
     if matrix.rows != matrix.cols:
-        raise ValueError('Characteristic polynomial requires a square matrix.')
+        raise ValueError("Characteristic polynomial requires a square matrix.")
     n = matrix.rows
-    x = sp.Symbol('lambda') if lam is None else lam
+    x = sp.Symbol("lambda") if lam is None else lam
     if n == 0:
         return sp.Integer(1)
     B = TNFMatrix(n, n, tuple(tuple(matrix.entries[i][j] for j in range(n)) for i in range(n)))
@@ -387,7 +419,7 @@ def _tnf_charpoly_expr(matrix: "TNFMatrix", lam=None) -> sp.Expr:
         coeffs.append(ck)
         if k != n:
             B = matrix @ (B + ck * I)
-    poly = x ** n
+    poly = x**n
     for k, ck in enumerate(coeffs, start=1):
         poly += sp.simplify(ck) * x ** (n - k)
     return sp.expand(poly)
@@ -411,14 +443,19 @@ def _tnf_pfaffian_recursive(entries: tuple[tuple[sp.Expr, ...], ...]) -> sp.Expr
         total += ((-1) ** (j + 1)) * a0j * _tnf_pfaffian_recursive(sub)
     return _tnf_simplify_expr(total)
 
+
 def _coerce_nested_tensor(value) -> tuple[tuple[int, ...], tuple[sp.Expr, ...]]:
     if isinstance(value, TNFTensorArray):
         return value.shape, value.entries
     if isinstance(value, TNFMatrix):
-        return (value.rows, value.cols), tuple(value.entries[i][j] for i in range(value.rows) for j in range(value.cols))
+        return (value.rows, value.cols), tuple(
+            value.entries[i][j] for i in range(value.rows) for j in range(value.cols)
+        )
     if isinstance(value, sp.MatrixBase):
         mat = sp.Matrix(value)
-        return (mat.rows, mat.cols), tuple(_tnf_simplify_expr(mat[i, j]) for i in range(mat.rows) for j in range(mat.cols))
+        return (mat.rows, mat.cols), tuple(
+            _tnf_simplify_expr(mat[i, j]) for i in range(mat.rows) for j in range(mat.cols)
+        )
     if isinstance(value, sp.NDimArray):
         array = sp.MutableDenseNDimArray(value)
         shape = tuple(array.shape)
@@ -433,7 +470,7 @@ def _coerce_nested_tensor(value) -> tuple[tuple[int, ...], tuple[sp.Expr, ...]]:
         if not shape:
             return (), (_tnf_simplify_expr(array[()]),)
         return shape, tuple(_tnf_simplify_expr(array[idx]) for idx in tnf_iter_indices(shape))
-    raise TypeError(f'Cannot coerce {type(value)!r} to an TNF tensor container.')
+    raise TypeError(f"Cannot coerce {type(value)!r} to an TNF tensor container.")
 
 
 @dataclass(frozen=True)
@@ -486,7 +523,7 @@ class TNFScalarAtom:
 @dataclass(frozen=True)
 class TNFMatrix:
     @classmethod
-    def zeros(cls, rows: int, cols: int) -> 'TNFMatrix':
+    def zeros(cls, rows: int, cols: int) -> "TNFMatrix":
         return cls(rows, cols, tuple(tuple(sp.Integer(0) for _ in range(cols)) for _ in range(rows)))
 
     rows: int
@@ -498,30 +535,34 @@ class TNFMatrix:
         return (self.rows, self.cols)
 
     @classmethod
-    def from_sympy(cls, matrix: sp.Matrix) -> 'TNFMatrix':
+    def from_sympy(cls, matrix: sp.Matrix) -> "TNFMatrix":
         matrix = sp.Matrix(matrix)
-        return cls(matrix.rows, matrix.cols, tuple(tuple(_tnf_simplify_expr(matrix[i, j]) for j in range(matrix.cols)) for i in range(matrix.rows)))
+        return cls(
+            matrix.rows,
+            matrix.cols,
+            tuple(tuple(_tnf_simplify_expr(matrix[i, j]) for j in range(matrix.cols)) for i in range(matrix.rows)),
+        )
 
     def to_sympy(self) -> sp.Matrix:
         return sp.Matrix(self.rows, self.cols, lambda i, j: self.entries[i][j])
 
-    def transpose(self) -> 'TNFMatrix':
+    def transpose(self) -> "TNFMatrix":
         return tnf_build_matrix(self.cols, self.rows, lambda i, j: self.entries[j][i])
 
-    def map_entries(self, func) -> 'TNFMatrix':
+    def map_entries(self, func) -> "TNFMatrix":
         return tnf_map_matrix(self, func)
 
     @property
-    def T(self) -> 'TNFMatrix':
+    def T(self) -> "TNFMatrix":
         return self.transpose()
 
-    def inv(self) -> 'TNFMatrix':
+    def inv(self) -> "TNFMatrix":
         return _tnf_gauss_jordan_inverse(self)
 
     def det(self) -> TNFScalarAtom:
         return TNFScalarAtom(_tnf_bareiss_det(self))
 
-    def jacobian(self, coords: Iterable[sp.Symbol]) -> 'TNFMatrix':
+    def jacobian(self, coords: Iterable[sp.Symbol]) -> "TNFMatrix":
         coords = tuple(coords)
         if self.cols == 1:
             return tnf_build_matrix(self.rows, len(coords), lambda i, j: sp.diff(self.entries[i][0], coords[j]))
@@ -535,24 +576,30 @@ class TNFMatrix:
             pieces.append(tuple(row))
         return TNFMatrix(self.rows, self.cols * len(coords), tuple(pieces))
 
-    def pinv(self) -> 'TNFMatrix':
+    def pinv(self) -> "TNFMatrix":
         if self.rows == self.cols:
             try:
                 return self.inv()
-            except Exception:
+            except SYMBOLIC_FALLBACK_ERRORS:
                 pass
         return _tnf_general_pinv(self)
 
     def eigenvals(self):
-        lam = sp.Symbol('lambda')
+        lam = sp.Symbol("lambda")
         return sp.roots(self.charpoly(lam).as_expr(), lam)
 
     def generalized_eigenspace_basis(self, eigenvalue, order: int | None = None):
         if self.rows != self.cols:
-            raise ValueError('Generalized eigenspaces require a square matrix.')
+            raise ValueError("Generalized eigenspaces require a square matrix.")
         if order is None:
             order = self.rows
-        identity = TNFMatrix(self.rows, self.cols, tuple(tuple(sp.Integer(1) if i == j else sp.Integer(0) for j in range(self.cols)) for i in range(self.rows)))
+        identity = TNFMatrix(
+            self.rows,
+            self.cols,
+            tuple(
+                tuple(sp.Integer(1) if i == j else sp.Integer(0) for j in range(self.cols)) for i in range(self.rows)
+            ),
+        )
         shifted = self - eigenvalue * identity
         power = identity
         for _ in range(order):
@@ -561,8 +608,14 @@ class TNFMatrix:
 
     def eigenvects(self):
         if self.rows != self.cols:
-            raise ValueError('Eigenvectors require a square matrix.')
-        identity = TNFMatrix(self.rows, self.cols, tuple(tuple(sp.Integer(1) if i == j else sp.Integer(0) for j in range(self.cols)) for i in range(self.rows)))
+            raise ValueError("Eigenvectors require a square matrix.")
+        identity = TNFMatrix(
+            self.rows,
+            self.cols,
+            tuple(
+                tuple(sp.Integer(1) if i == j else sp.Integer(0) for j in range(self.cols)) for i in range(self.rows)
+            ),
+        )
         out = []
         for eigenvalue, multiplicity in self.eigenvals().items():
             shifted = self - eigenvalue * identity
@@ -575,7 +628,7 @@ class TNFMatrix:
     def jordan_form(self):
         n = self.rows
         if self.rows != self.cols:
-            raise ValueError('Jordan form requires a square matrix.')
+            raise ValueError("Jordan form requires a square matrix.")
         try:
             basis_columns = []
             jordan_blocks = []
@@ -589,29 +642,35 @@ class TNFMatrix:
                 if P.det() != 0:
                     J = sp.diag(*jordan_blocks) if jordan_blocks else sp.zeros(n)
                     return P, J
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             pass
         return self.to_sympy().jordan_form()
 
     def charpoly(self, lam=None):
-        sym = sp.Symbol('lambda') if lam is None else lam
-        return sp.PurePoly(_tnf_charpoly_expr(self, sym), sym, domain='EX')
+        sym = sp.Symbol("lambda") if lam is None else lam
+        return sp.PurePoly(_tnf_charpoly_expr(self, sym), sym, domain="EX")
 
     def pfaffian(self):
         if self.rows != self.cols:
-            raise ValueError('Pfaffian requires a square matrix.')
+            raise ValueError("Pfaffian requires a square matrix.")
         if self.rows % 2 == 1:
             return sp.Integer(0)
-        if any(_tnf_simplify_expr(self.entries[i][j] + self.entries[j][i]) != 0 for i in range(self.rows) for j in range(self.cols)):
-            raise ValueError('Pfaffian is defined for skew-symmetric matrices.')
+        if any(
+            _tnf_simplify_expr(self.entries[i][j] + self.entries[j][i]) != 0
+            for i in range(self.rows)
+            for j in range(self.cols)
+        ):
+            raise ValueError("Pfaffian is defined for skew-symmetric matrices.")
         return _tnf_pfaffian_recursive(self.entries)
 
-    def _matmul_tnf(self, other: 'TNFMatrix') -> 'TNFMatrix':
+    def _matmul_tnf(self, other: "TNFMatrix") -> "TNFMatrix":
         if self.cols != other.rows:
-            raise ValueError('Matrix shapes are not compatible for multiplication.')
-        return tnf_build_matrix(self.rows, other.cols, lambda i, j: sum(self.entries[i][k] * other.entries[k][j] for k in range(self.cols)))
+            raise ValueError("Matrix shapes are not compatible for multiplication.")
+        return tnf_build_matrix(
+            self.rows, other.cols, lambda i, j: sum(self.entries[i][k] * other.entries[k][j] for k in range(self.cols))
+        )
 
-    def __matmul__(self, other) -> 'TNFMatrix':
+    def __matmul__(self, other) -> "TNFMatrix":
         return self._matmul_tnf(as_tnf_matrix(other))
 
     def __mul__(self, other):
@@ -629,13 +688,13 @@ class TNFMatrix:
     def __add__(self, other):
         other_mat = as_tnf_matrix(other)
         if self.shape != other_mat.shape:
-            raise ValueError('Matrix shapes must match for addition.')
+            raise ValueError("Matrix shapes must match for addition.")
         return tnf_build_matrix(self.rows, self.cols, lambda i, j: self.entries[i][j] + other_mat.entries[i][j])
 
     def __sub__(self, other):
         other_mat = as_tnf_matrix(other)
         if self.shape != other_mat.shape:
-            raise ValueError('Matrix shapes must match for subtraction.')
+            raise ValueError("Matrix shapes must match for subtraction.")
         return tnf_build_matrix(self.rows, self.cols, lambda i, j: self.entries[i][j] - other_mat.entries[i][j])
 
     def __neg__(self):
@@ -671,38 +730,40 @@ class TNFMatrix:
             for j in range(self.cols):
                 yield self.entries[i][j]
 
-    def subs(self, *args, **kwargs) -> 'TNFMatrix':
+    def subs(self, *args, **kwargs) -> "TNFMatrix":
         return tnf_build_matrix(self.rows, self.cols, lambda i, j: self.entries[i][j].subs(*args, **kwargs))
 
-    def replace(self, *args, **kwargs) -> 'TNFMatrix':
+    def replace(self, *args, **kwargs) -> "TNFMatrix":
         return tnf_build_matrix(self.rows, self.cols, lambda i, j: self.entries[i][j].replace(*args, **kwargs))
 
-    def applyfunc(self, func) -> 'TNFMatrix':
+    def applyfunc(self, func) -> "TNFMatrix":
         return tnf_build_matrix(self.rows, self.cols, lambda i, j: func(self.entries[i][j]))
 
     def equals(self, other) -> bool:
         other_mat = as_tnf_matrix(other)
         if self.shape != other_mat.shape:
             return False
-        return all(is_equal(self.entries[i][j], other_mat.entries[i][j]) for i in range(self.rows) for j in range(self.cols))
+        return all(
+            is_equal(self.entries[i][j], other_mat.entries[i][j]) for i in range(self.rows) for j in range(self.cols)
+        )
 
     def __eq__(self, other) -> bool:
         try:
             return self.equals(other)
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             return False
 
     def __sympy__(self):
         return self.to_sympy()
 
     def __repr__(self) -> str:
-        return f'TNFMatrix({repr(self.to_sympy())})'
+        return f"TNFMatrix({repr(self.to_sympy())})"
 
 
 @dataclass(frozen=True)
 class TNFTensorArray:
     @classmethod
-    def zeros(cls, *shape: int) -> 'TNFTensorArray':
+    def zeros(cls, *shape: int) -> "TNFTensorArray":
         if not shape:
             return cls((), (sp.Integer(0),))
         total = 1
@@ -717,7 +778,7 @@ class TNFTensorArray:
         return len(self.shape)
 
     @classmethod
-    def from_sympy(cls, array) -> 'TNFTensorArray':
+    def from_sympy(cls, array) -> "TNFTensorArray":
         shape, entries = _coerce_nested_tensor(array)
         return cls(shape, entries)
 
@@ -752,13 +813,13 @@ class TNFTensorArray:
     def __iter__(self):
         return iter(self.entries)
 
-    def subs(self, *args, **kwargs) -> 'TNFTensorArray':
+    def subs(self, *args, **kwargs) -> "TNFTensorArray":
         return tnf_map_array(self, lambda e: e.subs(*args, **kwargs))
 
-    def replace(self, *args, **kwargs) -> 'TNFTensorArray':
+    def replace(self, *args, **kwargs) -> "TNFTensorArray":
         return tnf_map_array(self, lambda e: e.replace(*args, **kwargs))
 
-    def applyfunc(self, func) -> 'TNFTensorArray':
+    def applyfunc(self, func) -> "TNFTensorArray":
         return tnf_map_array(self, func)
 
     def __neg__(self):
@@ -772,7 +833,7 @@ class TNFTensorArray:
 
     def __mul__(self, other):
         if not _is_scalar_like(other):
-            raise TypeError('TNFTensorArray only supports scalar multiplication.')
+            raise TypeError("TNFTensorArray only supports scalar multiplication.")
         scalar = tnf_scalar_to_sympy(other)
         return TNFTensorArray(self.shape, tuple(_tnf_simplify_expr(entry * scalar) for entry in self.entries))
 
@@ -792,15 +853,17 @@ class TNFTensorArray:
     def __eq__(self, other) -> bool:
         try:
             other_arr = as_tnf_array(other)
-            return self.shape == other_arr.shape and all(is_equal(a, b) for a, b in zip(self.entries, other_arr.entries))
-        except Exception:
+            return self.shape == other_arr.shape and all(
+                is_equal(a, b) for a, b in zip(self.entries, other_arr.entries)
+            )
+        except SYMBOLIC_FALLBACK_ERRORS:
             return False
 
     def __sympy__(self):
         return self.to_sympy()
 
     def __repr__(self) -> str:
-        return f'TNFTensorArray(shape={self.shape})'
+        return f"TNFTensorArray(shape={self.shape})"
 
 
 def as_tnf_matrix(value) -> TNFMatrix:
@@ -808,7 +871,7 @@ def as_tnf_matrix(value) -> TNFMatrix:
         return value
     if isinstance(value, TNFTensorArray):
         if len(value.shape) != 2:
-            raise TypeError('Only rank-2 TNFTensorArray objects can be viewed as TNFMatrix instances.')
+            raise TypeError("Only rank-2 TNFTensorArray objects can be viewed as TNFMatrix instances.")
         rows, cols = value.shape
         return TNFMatrix(rows, cols, tuple(tuple(value[(i, j)] for j in range(cols)) for i in range(rows)))
     return TNFMatrix.from_sympy(sp.Matrix(value))
@@ -834,8 +897,10 @@ def _binary_tensor_array_op(left, right, op):
     left_arr = as_tnf_array(left)
     right_arr = as_tnf_array(right)
     if left_arr.shape != right_arr.shape:
-        raise ValueError('Tensor array shapes must match.')
-    return TNFTensorArray(left_arr.shape, tuple(_tnf_simplify_expr(op(a, b)) for a, b in zip(left_arr.entries, right_arr.entries)))
+        raise ValueError("Tensor array shapes must match.")
+    return TNFTensorArray(
+        left_arr.shape, tuple(_tnf_simplify_expr(op(a, b)) for a, b in zip(left_arr.entries, right_arr.entries))
+    )
 
 
 def tnf_column_from_entries(entries: Iterable[sp.Expr]) -> TNFMatrix:
@@ -845,6 +910,3 @@ def tnf_column_from_entries(entries: Iterable[sp.Expr]) -> TNFMatrix:
 
 def tnf_identity_tensor(dim: int, rank: int) -> TNFTensorArray:
     return tnf_build_array((dim,) * rank, lambda idx: sp.Integer(1) if len(set(idx)) == 1 else sp.Integer(0))
-
-
-

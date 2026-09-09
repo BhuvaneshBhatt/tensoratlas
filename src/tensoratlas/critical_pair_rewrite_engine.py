@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -6,17 +5,17 @@ from typing import Any, Mapping, Sequence
 
 import sympy as sp
 
+from .conflict_priority_geometry_engine import (
+    DEFAULT_EXTENDED_PRIORITY_RULES,
+    PriorityRewriteRule,
+    conflict_aware_priority_reduce,
+    ordered_conflict_rules,
+)
 from .semantic_core import (
     SemanticNode,
     compile_semantic_node,
     normalize_semantic_node,
     semantic_node_fingerprint,
-)
-from .conflict_priority_geometry_engine import (
-    PriorityRewriteRule,
-    DEFAULT_EXTENDED_PRIORITY_RULES,
-    conflict_aware_priority_reduce,
-    ordered_conflict_rules,
 )
 
 
@@ -65,20 +64,22 @@ def analyze_critical_pairs(rules: Sequence[PriorityRewriteRule] | None = None) -
     rules_ord = ordered_conflict_rules(rules or DEFAULT_EXTENDED_PRIORITY_RULES)
     pairs: list[CriticalPairReport] = []
     for i, ra in enumerate(rules_ord):
-        for rb in rules_ord[i + 1:]:
+        for rb in rules_ord[i + 1 :]:
             fam, kind, conflict = _family_overlap(ra, rb)
-            pairs.append(CriticalPairReport(
-                rule_a=ra.name,
-                rule_b=rb.name,
-                overlap_kind=kind,
-                shared_family=fam,
-                is_conflicting=conflict,
-                metadata={
-                    "priority_gap": abs(ra.priority - rb.priority),
-                    "order_a": ra.normal_order_key,
-                    "order_b": rb.normal_order_key,
-                },
-            ))
+            pairs.append(
+                CriticalPairReport(
+                    rule_a=ra.name,
+                    rule_b=rb.name,
+                    overlap_kind=kind,
+                    shared_family=fam,
+                    is_conflicting=conflict,
+                    metadata={
+                        "priority_gap": abs(ra.priority - rb.priority),
+                        "order_a": ra.normal_order_key,
+                        "order_b": rb.normal_order_key,
+                    },
+                )
+            )
     return CriticalPairAnalysisReport(
         rules_considered=tuple(r.name for r in rules_ord),
         pairs=tuple(pairs),

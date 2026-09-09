@@ -6,15 +6,28 @@ from typing import Literal, Optional
 
 import sympy as sp
 
-from .charts import CoordinateChart
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
 from .mappings import CoordinateMap
-from .normal_forms import TNFMatrix, TNFTensorArray, as_tnf_matrix, as_tnf_array, tnf_matrix_to_sympy, tnf_array_to_sympy, tnf_build_array, tnf_build_matrix, tnf_column_from_entries, tnf_map_array, tnf_map_matrix
+from .normal_forms import (
+    TNFMatrix,
+    TNFTensorArray,
+    as_tnf_array,
+    as_tnf_matrix,
+    tnf_array_to_sympy,
+    tnf_build_array,
+    tnf_build_matrix,
+    tnf_column_from_entries,
+    tnf_map_array,
+    tnf_map_matrix,
+    tnf_matrix_to_sympy,
+)
+from .realizations.coordinate_charts import CoordinateChart
+from .simplification_core import canonical_simplify, light_simplify
 from .symbolic_decision import is_equal, is_zero
-from .simplification_core import light_simplify, canonical_simplify
 from .symbolic_simplification_policy import coordinate_simplify_expr
 
-
-_SIMPLIFY_UNDER_ASSUMPTIONS_CACHE: dict[tuple[str, str | None], sp.Expr] = {}
+_ASSUMPTION_SIMPLIFY_CACHE: dict[tuple[str, str | None], sp.Expr] = {}
 
 
 def _assumption_key(assumptions: sp.Expr | None):
@@ -23,7 +36,7 @@ def _assumption_key(assumptions: sp.Expr | None):
 
 def _simplify_under_assumptions(expr: sp.Expr, assumptions: sp.Expr | None):
     key = (sp.srepr(expr), _assumption_key(assumptions))
-    cached = _SIMPLIFY_UNDER_ASSUMPTIONS_CACHE.get(key)
+    cached = _ASSUMPTION_SIMPLIFY_CACHE.get(key)
     if cached is not None:
         return cached
     if assumptions is None:
@@ -47,11 +60,10 @@ def _simplify_under_assumptions(expr: sp.Expr, assumptions: sp.Expr | None):
                     out = sp.Piecewise(*newargs)
         out = _replace_abs_using_assumptions(sp.refine(out, assumptions), assumptions)
         out = canonical_simplify(out, final=True)
-    if len(_SIMPLIFY_UNDER_ASSUMPTIONS_CACHE) >= 1024:
-        _SIMPLIFY_UNDER_ASSUMPTIONS_CACHE.clear()
-    _SIMPLIFY_UNDER_ASSUMPTIONS_CACHE[key] = out
+    if len(_ASSUMPTION_SIMPLIFY_CACHE) >= 1024:
+        _ASSUMPTION_SIMPLIFY_CACHE.clear()
+    _ASSUMPTION_SIMPLIFY_CACHE[key] = out
     return out
-
 
 
 def _replace_abs_using_assumptions(expr: sp.Expr, assumptions: sp.Expr | None) -> sp.Expr:
@@ -81,9 +93,18 @@ def _apply_assumptions_matrix(matrix: sp.Matrix | TNFMatrix, assumptions: sp.Exp
     return tnf_map_matrix(matrix_nf, lambda e: _simplify_under_assumptions(e, assumptions))
 
 
-def _apply_assumptions_array(array: sp.MutableDenseNDimArray | TNFTensorArray, assumptions: sp.Expr | None) -> TNFTensorArray:
+def _apply_assumptions_array(
+    array: sp.MutableDenseNDimArray | TNFTensorArray, assumptions: sp.Expr | None
+) -> TNFTensorArray:
     array_nf = as_tnf_array(array)
-    return tnf_map_array(array_nf, lambda e: _simplify_under_assumptions(e, assumptions) if assumptions is not None else canonical_simplify(e, final=True))
+    return tnf_map_array(
+        array_nf,
+        lambda e: (
+            _simplify_under_assumptions(e, assumptions)
+            if assumptions is not None
+            else canonical_simplify(e, final=True)
+        ),
+    )
 
 
 def _permutation_sign(values: tuple[int, ...]) -> int:
@@ -126,10 +147,12 @@ def _tensor_lie_derivative_entry(components, variance_spec, vector_components, c
             replaced = list(base_indices)
             replaced[slot] = replacement_value
             derived_component = sp.diff(vector_components[base_indices[slot], 0], coords[replacement_value])
-            if kind == 'u':
+            if kind == "u":
                 total -= components[tuple(replaced)] * derived_component
             else:
-                total += components[tuple(replaced)] * sp.diff(vector_components[replacement_value, 0], coords[base_indices[slot]])
+                total += components[tuple(replaced)] * sp.diff(
+                    vector_components[replacement_value, 0], coords[base_indices[slot]]
+                )
     return canonical_simplify(total, final=True)
 
 
@@ -199,7 +222,7 @@ class ScalarField:
             coeff = sp.simplify(self.expr * r_s**2 / sp.cos(theta_s)) if self.expr.has(sp.cos(theta_s)) else None
             if coeff is not None and not coeff.has(r_s, theta_s, _phi_s):
                 rho2 = x_t**2 + y_t**2 + z_t**2
-                return ScalarField(mapping.target, coeff * z_t / rho2**sp.Rational(3, 2))
+                return ScalarField(mapping.target, coeff * z_t / rho2 ** sp.Rational(3, 2))
 
         inv_exprs = mapping.inverse_mapping_exprs(target_coords)
         subs = dict(zip(source_coords, inv_exprs))
@@ -223,7 +246,14 @@ class ScalarField:
             raise ValueError("Chart does not define a metric.")
         out = tnf_build_array((dim, dim), lambda idx: sp.Integer(0))
         grad_cov = [sp.diff(self.expr, c) for c in coords]
-        out = tnf_build_array((dim, dim), lambda idx: canonical_simplify(sp.diff(grad_cov[idx[0]], coords[idx[1]]) - sum(gamma[k, idx[0], idx[1]] * grad_cov[k] for k in range(dim)), final=False))
+        out = tnf_build_array(
+            (dim, dim),
+            lambda idx: canonical_simplify(
+                sp.diff(grad_cov[idx[0]], coords[idx[1]])
+                - sum(gamma[k, idx[0], idx[1]] * grad_cov[k] for k in range(dim)),
+                final=False,
+            ),
+        )
         assumptions = self.chart.assumptions(coords)
         out = _apply_assumptions_array(out, assumptions)
         return TensorField(self.chart, out, "ll")
@@ -252,7 +282,11 @@ class ScalarField:
             r, theta = coords
             f = self.expr
             return sp.diff(f, (r, 2)) + sp.diff(f, r) / r + sp.diff(f, (theta, 2)) / r**2
-        if self.chart.metric_name == "Euclidean" and self.chart.chart_name == "Cylindrical" and self.chart.dimension == 3:
+        if (
+            self.chart.metric_name == "Euclidean"
+            and self.chart.chart_name == "Cylindrical"
+            and self.chart.dimension == 3
+        ):
             r, theta, z = coords
             f = self.expr
             return sp.diff(f, (r, 2)) + sp.diff(f, r) / r + sp.diff(f, (theta, 2)) / r**2 + sp.diff(f, (z, 2))
@@ -264,7 +298,7 @@ class ScalarField:
                 + 2 * sp.diff(f, r) / r
                 + sp.diff(f, (theta, 2)) / r**2
                 + sp.diff(f, theta) / (r**2 * sp.tan(theta))
-                + sp.diff(f, (phi, 2)) / (r**2 * sp.sin(theta)**2)
+                + sp.diff(f, (phi, 2)) / (r**2 * sp.sin(theta) ** 2)
             )
         g = self.chart.metric(coords)
         ginv = self.chart.inverse_metric(coords)
@@ -296,7 +330,7 @@ class VectorField:
     def as_tensor(self) -> "TensorField":
         dim = self.chart.dimension
         arr = tnf_build_array((dim,), lambda idx: self.components[idx[0], 0])
-        return TensorField(self.chart, arr, 'u' if self.variance == 'contravariant' else 'l')
+        return TensorField(self.chart, arr, "u" if self.variance == "contravariant" else "l")
 
     def covariant_derivative(self) -> "TensorField":
         coords = self.chart.symbols()
@@ -305,14 +339,17 @@ class VectorField:
             raise ValueError("Chart does not define a metric.")
         dim = self.chart.dimension
         out_spec = "ul" if self.variance == "contravariant" else "ll"
-        out = tnf_build_array((dim, dim), lambda idx: canonical_simplify(
-            sp.diff(self.components[idx[0], 0], coords[idx[1]]) +
-            sum(gamma[idx[0], k, idx[1]] * self.components[k, 0] for k in range(dim))
-            if self.variance == "contravariant" else
-            sp.diff(self.components[idx[0], 0], coords[idx[1]]) -
-            sum(gamma[k, idx[0], idx[1]] * self.components[k, 0] for k in range(dim)),
-            final=False,
-        ))
+        out = tnf_build_array(
+            (dim, dim),
+            lambda idx: canonical_simplify(
+                sp.diff(self.components[idx[0], 0], coords[idx[1]])
+                + sum(gamma[idx[0], k, idx[1]] * self.components[k, 0] for k in range(dim))
+                if self.variance == "contravariant"
+                else sp.diff(self.components[idx[0], 0], coords[idx[1]])
+                - sum(gamma[k, idx[0], idx[1]] * self.components[k, 0] for k in range(dim)),
+                final=False,
+            ),
+        )
         assumptions = self.chart.assumptions(coords)
         out = _apply_assumptions_array(out, assumptions)
         return TensorField(self.chart, out, out_spec)
@@ -325,11 +362,13 @@ class VectorField:
         coords = self.chart.symbols()
         dim = self.chart.dimension
         out = tnf_column_from_entries(
-            canonical_simplify(sum(
-                self.components[j, 0] * sp.diff(other.components[i, 0], coords[j]) -
-                other.components[j, 0] * sp.diff(self.components[i, 0], coords[j])
-                for j in range(dim)
-            ))
+            canonical_simplify(
+                sum(
+                    self.components[j, 0] * sp.diff(other.components[i, 0], coords[j])
+                    - other.components[j, 0] * sp.diff(self.components[i, 0], coords[j])
+                    for j in range(dim)
+                )
+            )
             for i in range(dim)
         )
         assumptions = self.chart.assumptions(coords)
@@ -343,14 +382,18 @@ class VectorField:
         if self.variance != "contravariant":
             raise ValueError("Flow equations require a contravariant vector field.")
         if parameter is None:
-            parameter = sp.Symbol('t', real=True)
+            parameter = sp.Symbol("t", real=True)
         coords = self.chart.symbols()
         if functions is None:
             functions = tuple(sp.Function(str(c))(parameter) for c in coords)
         subs = dict(zip(coords, functions))
         eqs = []
         for i in range(self.chart.dimension):
-            eqs.append(sp.Eq(sp.diff(functions[i], parameter), canonical_simplify(self.components[i, 0].subs(subs), final=True)))
+            eqs.append(
+                sp.Eq(
+                    sp.diff(functions[i], parameter), canonical_simplify(self.components[i, 0].subs(subs), final=True)
+                )
+            )
         return tuple(eqs)
 
     def to_orthonormal_components(self) -> TNFMatrix:
@@ -359,14 +402,20 @@ class VectorField:
             raise ValueError("Orthonormal conversion currently requires an orthogonal chart.")
         hs = self.chart.scale_factors(coords)
         if self.variance == "contravariant":
-            out = tnf_column_from_entries(canonical_simplify(hs[i] * self.components[i, 0], final=False) for i in range(self.chart.dimension))
+            out = tnf_column_from_entries(
+                canonical_simplify(hs[i] * self.components[i, 0], final=False) for i in range(self.chart.dimension)
+            )
         else:
-            out = tnf_column_from_entries(canonical_simplify(self.components[i, 0] / hs[i], final=False) for i in range(self.chart.dimension))
+            out = tnf_column_from_entries(
+                canonical_simplify(self.components[i, 0] / hs[i], final=False) for i in range(self.chart.dimension)
+            )
         assumptions = self.chart.assumptions(coords)
         return _apply_assumptions_matrix(out, assumptions)
 
     @classmethod
-    def from_orthonormal_components(cls, chart: CoordinateChart, components: TNFMatrix | sp.Matrix, variance: str = "contravariant") -> "VectorField":
+    def from_orthonormal_components(
+        cls, chart: CoordinateChart, components: TNFMatrix | sp.Matrix, variance: str = "contravariant"
+    ) -> "VectorField":
         components = as_tnf_matrix(components)
         coords = chart.symbols()
         if not chart.is_orthogonal(coords):
@@ -375,9 +424,13 @@ class VectorField:
         if components.shape != (chart.dimension, 1):
             raise ValueError("components must be a column vector.")
         if variance == "contravariant":
-            out = tnf_column_from_entries(canonical_simplify(components[i, 0] / hs[i], final=False) for i in range(chart.dimension))
+            out = tnf_column_from_entries(
+                canonical_simplify(components[i, 0] / hs[i], final=False) for i in range(chart.dimension)
+            )
         elif variance == "covariant":
-            out = tnf_column_from_entries(canonical_simplify(components[i, 0] * hs[i], final=False) for i in range(chart.dimension))
+            out = tnf_column_from_entries(
+                canonical_simplify(components[i, 0] * hs[i], final=False) for i in range(chart.dimension)
+            )
         else:
             raise ValueError("variance must be 'contravariant' or 'covariant'.")
         assumptions = chart.assumptions(coords)
@@ -425,9 +478,16 @@ class VectorField:
             raise ValueError("Mapping source must match field chart.")
         if mapping.inverse_exprs_func is None:
             raise ValueError("Inverse mapping is required to express the transformed vector in target coordinates.")
-        if source_convention not in {"coordinate_basis", "orthonormal"} or target_convention not in {"coordinate_basis", "orthonormal"}:
+        if source_convention not in {"coordinate_basis", "orthonormal"} or target_convention not in {
+            "coordinate_basis",
+            "orthonormal",
+        }:
             raise ValueError("Supported vector component conventions are 'coordinate_basis' and 'orthonormal'.")
-        active_vector = self if source_convention == "coordinate_basis" else VectorField.from_orthonormal_components(self.chart, self.components, self.variance)
+        active_vector = (
+            self
+            if source_convention == "coordinate_basis"
+            else VectorField.from_orthonormal_components(self.chart, self.components, self.variance)
+        )
 
         source_coords = mapping.source.symbols()
         target_coords = mapping.target.symbols()
@@ -464,11 +524,15 @@ class VectorField:
             radial = self.components[0, 0]
             r_expr = sp.sqrt(x**2 + y**2)
             if radial in (sp.Integer(1), sp.Integer(-1)):
-                return VectorField(mapping.target, sp.Matrix([[radial * x / r_expr], [radial * y / r_expr]]), self.variance)
+                return VectorField(
+                    mapping.target, sp.Matrix([[radial * x / r_expr], [radial * y / r_expr]]), self.variance
+                )
 
         inv_exprs = mapping.inverse_mapping_exprs(target_coords)
         subs = dict(zip(source_coords, inv_exprs))
-        source_comps_in_target = active_vector.components.applyfunc(lambda x: canonical_simplify(x.subs(subs), final=False))
+        source_comps_in_target = active_vector.components.applyfunc(
+            lambda x: canonical_simplify(x.subs(subs), final=False)
+        )
 
         Jinv = mapping.inverse_jacobian(target_coords)
 
@@ -535,20 +599,24 @@ class VectorField:
         if metric_inv is None or sqrtg is None:
             raise ValueError("Chart does not define a metric.")
         cov = self.lower_index().components if self.variance == "contravariant" else self.components
+
         def curl_entry(i: int) -> sp.Expr:
-            total = sum(
-                metric_inv[i, m] * sum(
-                    sp.LeviCivita(m, j, k) * sp.diff(cov[k, 0], coords[j])
-                    for j in range(3) for k in range(3)
-                ) for m in range(3)
-            ) / sqrtg
+            total = (
+                sum(
+                    metric_inv[i, m]
+                    * sum(sp.LeviCivita(m, j, k) * sp.diff(cov[k, 0], coords[j]) for j in range(3) for k in range(3))
+                    for m in range(3)
+                )
+                / sqrtg
+            )
             # Avoid the full cleanup pipeline here: curl is often called on
             # orthogonal coordinate charts where full simplification of metric
             # determinants can be much more expensive than the derivative work.
             try:
                 return sp.cancel(total)
-            except Exception:
+            except SYMBOLIC_FALLBACK_ERRORS:
                 return total
+
         out = tnf_column_from_entries(curl_entry(i) for i in range(3))
         assumptions = self.chart.assumptions(coords)
         out = _apply_assumptions_matrix(out, assumptions)
@@ -556,10 +624,14 @@ class VectorField:
 
     def connection_laplacian(self) -> "VectorField":
         coords = self.chart.symbols()
-        if (self.chart.metric_name in {"Euclidean", "Minkowski"}
-                and self.chart.chart_name == "Cartesian"
-                and all(self.components[i, 0].free_symbols.isdisjoint(set(coords)) for i in range(self.chart.dimension))):
-            return VectorField(self.chart, tnf_column_from_entries(sp.Integer(0) for _ in range(self.chart.dimension)), self.variance)
+        if (
+            self.chart.metric_name in {"Euclidean", "Minkowski"}
+            and self.chart.chart_name == "Cartesian"
+            and all(self.components[i, 0].free_symbols.isdisjoint(set(coords)) for i in range(self.chart.dimension))
+        ):
+            return VectorField(
+                self.chart, tnf_column_from_entries(sp.Integer(0) for _ in range(self.chart.dimension)), self.variance
+            )
         gamma = self.chart.christoffel_symbols(coords)
         ginv = self.chart.inverse_metric(coords)
         if gamma is None or ginv is None:
@@ -588,14 +660,26 @@ class VectorField:
             )
             correction = VectorField(self.chart, ric_term, "covariant").raise_index()
             out = (base.components + correction.components).applyfunc(lambda e: canonical_simplify(e, final=True))
-            return VectorField(self.chart, _apply_assumptions_matrix(out, self.chart.assumptions(self.chart.symbols())), "contravariant")
+            return VectorField(
+                self.chart,
+                _apply_assumptions_matrix(out, self.chart.assumptions(self.chart.symbols())),
+                "contravariant",
+            )
         ginv = self.chart.inverse_metric(self.chart.symbols())
         ric_term = tnf_column_from_entries(
-            canonical_simplify(sum(ric[i, j] * ginv[j, k] * self.components[k, 0] for j in range(self.chart.dimension) for k in range(self.chart.dimension)))
+            canonical_simplify(
+                sum(
+                    ric[i, j] * ginv[j, k] * self.components[k, 0]
+                    for j in range(self.chart.dimension)
+                    for k in range(self.chart.dimension)
+                )
+            )
             for i in range(self.chart.dimension)
         )
         out = (base.components + ric_term).applyfunc(lambda e: canonical_simplify(e, final=True))
-        return VectorField(self.chart, _apply_assumptions_matrix(out, self.chart.assumptions(self.chart.symbols())), "covariant")
+        return VectorField(
+            self.chart, _apply_assumptions_matrix(out, self.chart.assumptions(self.chart.symbols())), "covariant"
+        )
 
     def inner(self, other: "VectorField") -> sp.Expr:
         if self.chart != other.chart:
@@ -630,13 +714,16 @@ class TensorField:
             raise ValueError("Chart does not define a metric.")
         dim = self.chart.dimension
         rank = len(self.variance_spec)
-        out = tnf_build_array((dim,) * (rank + 1), lambda new_indices: _tensor_covariant_derivative_entry(
-            self.components,
-            self.variance_spec,
-            gamma,
-            coords,
-            new_indices,
-        ))
+        out = tnf_build_array(
+            (dim,) * (rank + 1),
+            lambda new_indices: _tensor_covariant_derivative_entry(
+                self.components,
+                self.variance_spec,
+                gamma,
+                coords,
+                new_indices,
+            ),
+        )
         assumptions = self.chart.assumptions(coords)
         out = _apply_assumptions_array(out, assumptions)
         return TensorField(self.chart, out, self.variance_spec + "l")
@@ -647,80 +734,108 @@ class TensorField:
         coords = self.chart.symbols()
         dim = self.chart.dimension
         rank = len(self.variance_spec)
-        out = tnf_build_array((dim,) * rank, lambda base_indices: _tensor_lie_derivative_entry(
-            self.components,
-            self.variance_spec,
-            vector.components,
-            coords,
-            base_indices,
-        ))
+        out = tnf_build_array(
+            (dim,) * rank,
+            lambda base_indices: _tensor_lie_derivative_entry(
+                self.components,
+                self.variance_spec,
+                vector.components,
+                coords,
+                base_indices,
+            ),
+        )
         assumptions = self.chart.assumptions(coords)
         out = _apply_assumptions_array(out, assumptions)
         return TensorField(self.chart, out, self.variance_spec)
 
     def exterior_derivative(self) -> "TensorField":
         rank = len(self.variance_spec)
-        if set(self.variance_spec) - {'l'}:
+        if set(self.variance_spec) - {"l"}:
             raise ValueError("Exterior derivative is implemented for covariant antisymmetric forms.")
         coords = self.chart.symbols()
         dim = self.chart.dimension
-        out = tnf_build_array((dim,) * (rank + 1), lambda indices: canonical_simplify(sum(
-            ((-1) ** s) * sp.diff(self.components[indices[:s] + indices[s + 1:]], coords[indices[s]])
-            for s in range(rank + 1)
-        )))
+        out = tnf_build_array(
+            (dim,) * (rank + 1),
+            lambda indices: canonical_simplify(
+                sum(
+                    ((-1) ** s) * sp.diff(self.components[indices[:s] + indices[s + 1 :]], coords[indices[s]])
+                    for s in range(rank + 1)
+                )
+            ),
+        )
         assumptions = self.chart.assumptions(coords)
         out = _apply_assumptions_array(out, assumptions)
-        return TensorField(self.chart, out, 'l' * (rank + 1))
+        return TensorField(self.chart, out, "l" * (rank + 1))
 
     def antisymmetrize(self) -> "TensorField":
         rank = len(self.variance_spec)
-        if set(self.variance_spec) - {'l'}:
+        if set(self.variance_spec) - {"l"}:
             raise ValueError("Antisymmetrization is currently implemented for covariant forms.")
         permutations_of_rank = tuple(permutations(range(rank)))
-        out = tnf_build_array(self.components.shape, lambda idx: canonical_simplify(sum(
-            _permutation_sign(perm) * self.components[tuple(idx[p] for p in perm)]
-            for perm in permutations_of_rank
-        ) / sp.factorial(rank)))
-        return TensorField(self.chart, _apply_assumptions_array(out, self.chart.assumptions(self.chart.symbols())), self.variance_spec)
+        out = tnf_build_array(
+            self.components.shape,
+            lambda idx: canonical_simplify(
+                sum(
+                    _permutation_sign(perm) * self.components[tuple(idx[p] for p in perm)]
+                    for perm in permutations_of_rank
+                )
+                / sp.factorial(rank)
+            ),
+        )
+        return TensorField(
+            self.chart, _apply_assumptions_array(out, self.chart.assumptions(self.chart.symbols())), self.variance_spec
+        )
 
     def wedge(self, other: "TensorField") -> "TensorField":
         if self.chart != other.chart:
             raise ValueError("Both forms must live on the same chart.")
-        if set(self.variance_spec) - {'l'} or set(other.variance_spec) - {'l'}:
+        if set(self.variance_spec) - {"l"} or set(other.variance_spec) - {"l"}:
             raise ValueError("Wedge product is currently implemented for covariant forms only.")
         p = len(self.variance_spec)
         q = len(other.variance_spec)
         dim = self.chart.dimension
         wedge_permutations = tuple(permutations(range(p + q)))
-        out = tnf_build_array((dim,) * (p + q), lambda idx: canonical_simplify(sum(
-            _permutation_sign(perm) * self.components[tuple(idx[perm[a]] for a in range(p))] * other.components[tuple(idx[perm[a]] for a in range(p, p + q))]
-            for perm in wedge_permutations
-        ) / (sp.factorial(p) * sp.factorial(q))))
-        return TensorField(self.chart, _apply_assumptions_array(out, self.chart.assumptions(self.chart.symbols())), 'l' * (p + q)).antisymmetrize()
+        out = tnf_build_array(
+            (dim,) * (p + q),
+            lambda idx: canonical_simplify(
+                sum(
+                    _permutation_sign(perm)
+                    * self.components[tuple(idx[perm[a]] for a in range(p))]
+                    * other.components[tuple(idx[perm[a]] for a in range(p, p + q))]
+                    for perm in wedge_permutations
+                )
+                / (sp.factorial(p) * sp.factorial(q))
+            ),
+        )
+        return TensorField(
+            self.chart, _apply_assumptions_array(out, self.chart.assumptions(self.chart.symbols())), "l" * (p + q)
+        ).antisymmetrize()
 
     def interior_product(self, vector: VectorField):
-        if vector.chart != self.chart or vector.variance != 'contravariant':
+        if vector.chart != self.chart or vector.variance != "contravariant":
             raise ValueError("Interior product requires a contravariant vector field on the same chart.")
-        if set(self.variance_spec) - {'l'}:
+        if set(self.variance_spec) - {"l"}:
             raise ValueError("Interior product is currently implemented for covariant forms only.")
         p = len(self.variance_spec)
         if p == 0:
             return ScalarField(self.chart, sp.Integer(0))
         dim = self.chart.dimension
         out_shape = (dim,) * (p - 1)
-        out = tnf_build_array(out_shape, lambda idx: canonical_simplify(sum(
-            vector.components[a, 0] * self.components[(a,) + idx]
-            for a in range(dim)
-        )))
+        out = tnf_build_array(
+            out_shape,
+            lambda idx: canonical_simplify(
+                sum(vector.components[a, 0] * self.components[(a,) + idx] for a in range(dim))
+            ),
+        )
         assumptions = self.chart.assumptions(self.chart.symbols())
         if not out_shape:
             return ScalarField(self.chart, _simplify_under_assumptions(out[()], assumptions))
-        return TensorField(self.chart, _apply_assumptions_array(out, assumptions), 'l' * (p - 1))
+        return TensorField(self.chart, _apply_assumptions_array(out, assumptions), "l" * (p - 1))
 
     def hodge_star(self) -> "TensorField":
         if self.chart.metric(self.chart.symbols()) is None:
             raise ValueError("Chart does not define a metric.")
-        if set(self.variance_spec) - {'l'}:
+        if set(self.variance_spec) - {"l"}:
             raise ValueError("Hodge star is implemented for covariant forms only.")
         n = self.chart.dimension
         p = len(self.variance_spec)
@@ -728,6 +843,7 @@ class TensorField:
         sqrtg = self.chart.sqrt_metric_det(coords)
         ginv = self.chart.inverse_metric(coords)
         out_rank = n - p
+
         def _hodge_value(idx):
             if p == 0:
                 total = 0
@@ -754,10 +870,10 @@ class TensorField:
         out = tnf_build_array((n,) * out_rank, _hodge_value)
         assumptions = self.chart.assumptions(coords)
         out = _apply_assumptions_array(out, assumptions)
-        return TensorField(self.chart, out, 'l' * out_rank)
+        return TensorField(self.chart, out, "l" * out_rank)
 
     def codifferential(self):
-        if set(self.variance_spec) - {'l'}:
+        if set(self.variance_spec) - {"l"}:
             raise ValueError("Codifferential is implemented for covariant forms only.")
         n = self.chart.dimension
         p = len(self.variance_spec)
@@ -787,28 +903,33 @@ class TensorField:
                 idx[slot2] = a
                 total += self.components[tuple(idx)]
             return ScalarField(self.chart, canonical_simplify(total))
-        new_spec = ''.join(self.variance_spec[i] for i in remaining_slots)
-        out = tnf_build_array((dim,) * len(remaining_slots), lambda new_indices: canonical_simplify(sum(
-            self.components[_reinsert_contracted_indices(rank, slot1, slot2, new_indices, a)]
-            for a in range(dim)
-        )))
+        new_spec = "".join(self.variance_spec[i] for i in remaining_slots)
+        out = tnf_build_array(
+            (dim,) * len(remaining_slots),
+            lambda new_indices: canonical_simplify(
+                sum(
+                    self.components[_reinsert_contracted_indices(rank, slot1, slot2, new_indices, a)]
+                    for a in range(dim)
+                )
+            ),
+        )
         assumptions = self.chart.assumptions(self.chart.symbols())
         out = _apply_assumptions_array(out, assumptions)
         return TensorField(self.chart, out, new_spec)
 
     def divergence(self):
-        if 'u' not in self.variance_spec:
+        if "u" not in self.variance_spec:
             raise ValueError("Tensor divergence requires at least one contravariant slot.")
-        first_u = self.variance_spec.index('u')
+        first_u = self.variance_spec.index("u")
         nabla = self.covariant_derivative()
         rank = len(self.variance_spec)
         dim = self.chart.dimension
-        remaining_spec = list(self.variance_spec) + ['l']
+        remaining_spec = list(self.variance_spec) + ["l"]
         last_slot = len(remaining_spec) - 1
-        if remaining_spec[first_u] != 'u' or remaining_spec[last_slot] != 'l':
-            raise ValueError('Unexpected divergence variance layout.')
+        if remaining_spec[first_u] != "u" or remaining_spec[last_slot] != "l":
+            raise ValueError("Unexpected divergence variance layout.")
         remaining = [i for i in range(rank + 1) if i not in {first_u, last_slot}]
-        new_spec = ''.join(remaining_spec[i] for i in remaining)
+        new_spec = "".join(remaining_spec[i] for i in remaining)
         if not remaining:
             total = 0
             for a in range(dim):
@@ -816,15 +937,23 @@ class TensorField:
                 idx[first_u] = a
                 idx[last_slot] = a
                 total += nabla.components[tuple(idx)]
-            return ScalarField(self.chart, _simplify_under_assumptions(canonical_simplify(total), self.chart.assumptions(self.chart.symbols())))
-        out = tnf_build_array((dim,) * len(remaining), lambda new_idx: canonical_simplify(sum(
-            nabla.components[_reinsert_divergence_indices(rank + 1, first_u, last_slot, new_idx, a)]
-            for a in range(dim)
-        )))
+            return ScalarField(
+                self.chart,
+                _simplify_under_assumptions(canonical_simplify(total), self.chart.assumptions(self.chart.symbols())),
+            )
+        out = tnf_build_array(
+            (dim,) * len(remaining),
+            lambda new_idx: canonical_simplify(
+                sum(
+                    nabla.components[_reinsert_divergence_indices(rank + 1, first_u, last_slot, new_idx, a)]
+                    for a in range(dim)
+                )
+            ),
+        )
         assumptions = self.chart.assumptions(self.chart.symbols())
         out = _apply_assumptions_array(out, assumptions)
         if len(new_spec) == 1:
-            variance = 'contravariant' if new_spec == 'u' else 'covariant'
+            variance = "contravariant" if new_spec == "u" else "covariant"
             return VectorField(self.chart, _matrix_from_array_rank1(out), variance)
         return TensorField(self.chart, out, new_spec)
 
@@ -836,17 +965,24 @@ class TensorField:
             raise ValueError("Chart does not define a metric.")
         rank = len(self.variance_spec)
         dim = self.chart.dimension
-        out = tnf_build_array((dim,) * rank, lambda base_indices: canonical_simplify(sum(
-            ginv[a, b] * second.components[tuple(base_indices) + (a, b)]
-            for a in range(dim)
-            for b in range(dim)
-        )))
+        out = tnf_build_array(
+            (dim,) * rank,
+            lambda base_indices: canonical_simplify(
+                sum(
+                    ginv[a, b] * second.components[tuple(base_indices) + (a, b)] for a in range(dim) for b in range(dim)
+                )
+            ),
+        )
         assumptions = self.chart.assumptions(self.chart.symbols())
         out = _apply_assumptions_array(out, assumptions)
         if rank == 0:
             return ScalarField(self.chart, out[()])
         if rank == 1:
-            return VectorField(self.chart, tnf_column_from_entries(out[(i,)] for i in range(dim)), "contravariant" if self.variance_spec == 'u' else 'covariant')
+            return VectorField(
+                self.chart,
+                tnf_column_from_entries(out[(i,)] for i in range(dim)),
+                "contravariant" if self.variance_spec == "u" else "covariant",
+            )
         return TensorField(self.chart, out, self.variance_spec)
 
     def ricci_laplacian(self):
@@ -856,9 +992,9 @@ class TensorField:
         if ric is None or ginv is None:
             raise ValueError("Chart does not define Ricci data.")
         if len(self.variance_spec) == 1:
-            if self.variance_spec == 'u':
+            if self.variance_spec == "u":
                 return self.as_vector().ricci_laplacian().as_tensor()
-            if self.variance_spec == 'l':
+            if self.variance_spec == "l":
                 return self.as_vector().ricci_laplacian().as_tensor()
         return base
 
@@ -870,16 +1006,20 @@ class TensorField:
         ginv = self.chart.inverse_metric(self.chart.symbols())
         if riem is None or ric is None or g is None or ginv is None:
             raise ValueError("Chart does not define curvature data.")
-        if len(self.variance_spec) == 2 and self.variance_spec == 'll':
+        if len(self.variance_spec) == 2 and self.variance_spec == "ll":
             dim = self.chart.dimension
-            out = tnf_build_array((dim, dim), lambda ij: _lichnerowicz_ll_entry(base.components, self.components, ric, g, riem, ij, dim))
-            return TensorField(self.chart, _apply_assumptions_array(out, self.chart.assumptions(self.chart.symbols())), 'll')
+            out = tnf_build_array(
+                (dim, dim), lambda ij: _lichnerowicz_ll_entry(base.components, self.components, ric, g, riem, ij, dim)
+            )
+            return TensorField(
+                self.chart, _apply_assumptions_array(out, self.chart.assumptions(self.chart.symbols())), "ll"
+            )
         return base
 
     def as_vector(self) -> VectorField:
         if len(self.variance_spec) != 1:
             raise ValueError("Tensor rank must be 1 to convert to VectorField.")
-        variance = 'contravariant' if self.variance_spec == 'u' else 'covariant'
+        variance = "contravariant" if self.variance_spec == "u" else "covariant"
         return VectorField(self.chart, _matrix_from_array_rank1(self.components), variance)
 
     def curl(self) -> VectorField:
@@ -919,13 +1059,21 @@ class TensorField:
         Jinv = mapping.inverse_jacobian(target_coords)
 
         rank = len(self.variance_spec)
-        new = tnf_build_array((dim,) * rank, lambda new_indices: canonical_simplify(sum(
-            sp.prod(
-                J[new_indices[slot], old_indices[slot]] if kind == "u" else Jinv[old_indices[slot], new_indices[slot]]
-                for slot, kind in enumerate(self.variance_spec)
-            ) * canonical_simplify(self.components[old_indices].subs(subs))
-            for old_indices in product(range(dim), repeat=rank)
-        )))
+        new = tnf_build_array(
+            (dim,) * rank,
+            lambda new_indices: canonical_simplify(
+                sum(
+                    sp.prod(
+                        J[new_indices[slot], old_indices[slot]]
+                        if kind == "u"
+                        else Jinv[old_indices[slot], new_indices[slot]]
+                        for slot, kind in enumerate(self.variance_spec)
+                    )
+                    * canonical_simplify(self.components[old_indices].subs(subs))
+                    for old_indices in product(range(dim), repeat=rank)
+                )
+            ),
+        )
 
         return TensorField(mapping.target, new, self.variance_spec)
 
@@ -948,10 +1096,16 @@ class TensorField:
     def _apply_metric(self, slot: int, metric_matrix, to_kind: str) -> "TensorField":
         dim = self.chart.dimension
         rank = len(self.variance_spec)
-        out = tnf_build_array((dim,) * rank, lambda new_indices: canonical_simplify(sum(
-            metric_matrix[new_indices[slot], old_val] * self.components[tuple(list(new_indices[:slot]) + [old_val] + list(new_indices[slot+1:]))]
-            for old_val in range(dim)
-        )))
+        out = tnf_build_array(
+            (dim,) * rank,
+            lambda new_indices: canonical_simplify(
+                sum(
+                    metric_matrix[new_indices[slot], old_val]
+                    * self.components[tuple(list(new_indices[:slot]) + [old_val] + list(new_indices[slot + 1 :]))]
+                    for old_val in range(dim)
+                )
+            ),
+        )
         new_spec = list(self.variance_spec)
         new_spec[slot] = to_kind
         assumptions = self.chart.assumptions(self.chart.symbols())

@@ -46,6 +46,7 @@ def test_form_inner_product_and_closed_helper():
 
 def test_coordinate_function_pullback_of_one_form():
     import sympy as sp
+
     manifold = Manifold("M", 2)
     old = CoordinateSystem("x", manifold, ("x", "y"))
     new = CoordinateSystem("u", manifold, ("u", "v"))
@@ -55,7 +56,7 @@ def test_coordinate_function_pullback_of_one_form():
     u, v = sp.symbols("u v")
     dx = DifferentialForm.basis_one_form(old_basis, 0)
     pulled = pullback_from_coordinate_functions(dx, new_basis, (u**2, v), (u, v))
-    assert sp.simplify(pulled.component(0) - 2*u) == 0
+    assert sp.simplify(pulled.component(0) - 2 * u) == 0
     assert pulled.component(1) == 0
 
 
@@ -66,12 +67,14 @@ def test_echelon_identity_basis_and_normal_form():
     S = TensorHead("S", (itype,))
     T = TensorHead("T", (itype,))
     U = TensorHead("U", (itype,))
-    id1 = (S(a) + T(a))
-    id2 = (T(a) + U(a))
-    basis = echelon_identity_basis([
-        __import__("tensoratlas.core", fromlist=["identity_from_expression"]).identity_from_expression(id1),
-        __import__("tensoratlas.core", fromlist=["identity_from_expression"]).identity_from_expression(id2),
-    ])
+    id1 = S(a) + T(a)
+    id2 = T(a) + U(a)
+    basis = echelon_identity_basis(
+        [
+            __import__("tensoratlas.core", fromlist=["identity_from_expression"]).identity_from_expression(id1),
+            __import__("tensoratlas.core", fromlist=["identity_from_expression"]).identity_from_expression(id2),
+        ]
+    )
     reduced = basis.reduce(S(a))
     assert "U" in repr(reduced)
     assert repr(normal_form(S(a), basis.identities)) == repr(reduced)

@@ -5,6 +5,8 @@ from typing import Any, Mapping
 
 import sympy as sp
 
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
 from .bundle_identity import bundle_key
 from .symbolic_decision import light_simplify
 
@@ -12,7 +14,7 @@ from .symbolic_decision import light_simplify
 def _stable_text(obj: Any) -> str:
     try:
         return str(obj)
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return f"<{type(obj).__name__}>"
 
 
@@ -42,7 +44,7 @@ def _sympy_tensor_key(expr: Any):
         comp = _sympy_tensor_key(getattr(expr, "component", None))
         try:
             indices = tuple(_sympy_tensor_key(i) for i in expr.get_indices())
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             indices = tuple(_stable_text(a) for a in getattr(expr, "args", ()))
         # Respect simple fully symmetric/antisymmetric heads by sorting labels
         # for symmetric heads; antisymmetric heads are left order-sensitive here.
@@ -50,16 +52,22 @@ def _sympy_tensor_key(expr: Any):
             md = getattr(getattr(expr, "component", None), "_tensoratlas_metadata", {}) or {}
             if str(md.get("symmetry_kind", "")).lower() == "symmetric":
                 indices = tuple(sorted(indices))
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             pass
         return ("sympy_tensor", comp, indices)
     if cls in {"TensMul", "TensAdd"}:
         op = "mul" if cls == "TensMul" else "add"
-        args = tuple(_sympy_tensor_key(a) if type(a).__name__ in {"Tensor", "TensorHead", "TensorIndex", "TensorIndexType", "TensMul", "TensAdd"} else structural_key(a) for a in getattr(expr, "args", ()))
+        args = tuple(
+            _sympy_tensor_key(a)
+            if type(a).__name__ in {"Tensor", "TensorHead", "TensorIndex", "TensorIndexType", "TensMul", "TensAdd"}
+            else structural_key(a)
+            for a in getattr(expr, "args", ())
+        )
         if op in {"mul", "add"}:
             args = tuple(sorted(args))
         return ("sympy_tensor_expr", op, args)
     return None
+
 
 @lru_cache(maxsize=4096)
 def _sympy_structural_key_cached(expr: sp.Basic):
@@ -74,7 +82,7 @@ def _sympy_structural_key_cached(expr: sp.Basic):
 
     try:
         expr = light_simplify(expr)
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         pass
 
     return _sympy_structural_key(expr)
@@ -107,11 +115,18 @@ def _sympy_structural_key(expr: Any):
     if isinstance(expr, sp.Rational):
         return ("sympy", "Rational", int(expr.p), int(expr.q))
     if isinstance(expr, sp.Float):
-        return ("sympy", "Float", repr(float(expr)), int(getattr(expr, '_prec', 0)))
+        return ("sympy", "Float", repr(float(expr)), int(getattr(expr, "_prec", 0)))
     if expr.is_Number:
         return ("sympy", type(expr).__name__, _stable_text(expr))
     if isinstance(expr, sp.Basic):
-        return ("sympy", expr.func.__name__, tuple(_sympy_structural_key_cached(arg) if isinstance(arg, sp.Basic) else structural_key(arg) for arg in expr.args))
+        return (
+            "sympy",
+            expr.func.__name__,
+            tuple(
+                _sympy_structural_key_cached(arg) if isinstance(arg, sp.Basic) else structural_key(arg)
+                for arg in expr.args
+            ),
+        )
     return ("sympy", type(expr).__name__, _stable_text(expr))
 
 
@@ -141,16 +156,36 @@ def _structural_key(obj: Any, seen: set[int]):
         return (cls, structural_key(getattr(obj, "expr", None)))
     if hasattr(obj, "name") and hasattr(obj, "variance") and hasattr(obj, "bundle"):
         return ("index", obj.name, obj.variance, bundle_key(obj.bundle))
-    if hasattr(obj, "chart") and hasattr(obj, "variance_spec") and hasattr(obj, "slot_bases") and hasattr(obj, "components"):
+    if (
+        hasattr(obj, "chart")
+        and hasattr(obj, "variance_spec")
+        and hasattr(obj, "slot_bases")
+        and hasattr(obj, "components")
+    ):
         return (
             "tensor_object",
             getattr(obj, "name", "") or "",
             getattr(obj, "variance_spec", ""),
-            tuple((_structural_key(getattr(b, "name", None), seen), _structural_key(getattr(b, "kind", None), seen), bundle_key(getattr(b, "metadata", {}).get("bundle", None)), _structural_key(b, seen)) for b in getattr(obj, "slot_bases", tuple())),
+            tuple(
+                (
+                    _structural_key(getattr(b, "name", None), seen),
+                    _structural_key(getattr(b, "kind", None), seen),
+                    bundle_key(getattr(b, "metadata", {}).get("bundle", None)),
+                    _structural_key(b, seen),
+                )
+                for b in getattr(obj, "slot_bases", tuple())
+            ),
         )
     # semantic-core integration for advanced geometry objects.
     if cls == "ExteriorFormNF" and hasattr(obj, "dimension") and hasattr(obj, "terms"):
-        terms = tuple(sorted(((tuple(int(i) for i in blade), _sympy_structural_key_cached(sp.sympify(coeff))) for blade, coeff in getattr(obj, "terms", {}).items())))
+        terms = tuple(
+            sorted(
+                (
+                    (tuple(int(i) for i in blade), _sympy_structural_key_cached(sp.sympify(coeff)))
+                    for blade, coeff in getattr(obj, "terms", {}).items()
+                )
+            )
+        )
         return (
             "exterior_form_nf",
             int(getattr(obj, "dimension", 0)),
@@ -159,7 +194,14 @@ def _structural_key(obj: Any, seen: set[int]):
             canonical_mapping_key(getattr(obj, "metadata", {})),
         )
     if cls == "SpinConnectionDef" and hasattr(obj, "coefficients") and hasattr(obj, "frame"):
-        coeffs = tuple(sorted(((tuple(int(i) for i in k), _sympy_structural_key_cached(sp.sympify(v))) for k, v in getattr(obj, "coefficients", {}).items())))
+        coeffs = tuple(
+            sorted(
+                (
+                    (tuple(int(i) for i in k), _sympy_structural_key_cached(sp.sympify(v)))
+                    for k, v in getattr(obj, "coefficients", {}).items()
+                )
+            )
+        )
         return (
             "spin_connection",
             getattr(obj, "name", ""),
@@ -227,8 +269,10 @@ def _structural_key(obj: Any, seen: set[int]):
             try:
                 coords = chart.symbols()
                 matrix = sp.Matrix(md["transform_to_chart"](coords))
-                md["transform_matrix_entries"] = [[structural_key(sp.sympify(matrix[i, j])) for j in range(matrix.cols)] for i in range(matrix.rows)]
-            except Exception:
+                md["transform_matrix_entries"] = [
+                    [structural_key(sp.sympify(matrix[i, j])) for j in range(matrix.cols)] for i in range(matrix.rows)
+                ]
+            except SYMBOLIC_FALLBACK_ERRORS:
                 md["transform_matrix_entries"] = "<unavailable>"
             md.pop("transform_to_chart", None)
         bundle = getattr(obj, "bundle", None) if cls == "TensorFrame" else md.get("bundle")
@@ -246,7 +290,11 @@ def _structural_key(obj: Any, seen: set[int]):
     if hasattr(obj, "variance_spec") and hasattr(obj, "chart") and hasattr(obj, "components"):
         return ("tensor_field", getattr(obj, "variance_spec", ""), _structural_key(getattr(obj, "chart", None), seen))
     if hasattr(obj, "tensor") and hasattr(obj, "indices"):
-        return ("indexed_tensor", _structural_key(obj.tensor, seen), tuple(_structural_key(i, seen) for i in obj.indices))
+        return (
+            "indexed_tensor",
+            _structural_key(obj.tensor, seen),
+            tuple(_structural_key(i, seen) for i in obj.indices),
+        )
     if hasattr(obj, "op") and hasattr(obj, "args"):
         return ("indexed_expr", obj.op, tuple(_structural_key(a, seen) for a in obj.args))
     if hasattr(obj, "kind") and hasattr(obj, "typed_slots") and hasattr(obj, "special_signature"):
@@ -274,15 +322,29 @@ def _structural_key(obj: Any, seen: set[int]):
 
 def factor_key(f: Any):
     raw = (
-        getattr(f, "kind", None), getattr(f, "name", None), getattr(f, "variance_spec", tuple()),
-        getattr(f, "tensor_space_sig", tuple()), getattr(f, "basis_names", tuple()),
-        getattr(f, "typed_slots", tuple()), getattr(f, "symmetry", tuple()), getattr(f, "role", None),
-        getattr(f, "dimension_hint", None), getattr(f, "orientation_hint", None), getattr(f, "frame_hint", None),
-        getattr(f, "bundle_hint", tuple()), getattr(f, "chart_hint", None), getattr(f, "metric_hint", None),
-        getattr(f, "parameter_hint", tuple()), getattr(f, "young_hint", tuple()), getattr(f, "signature_hint", None),
-        getattr(f, "special_signature", tuple()), getattr(f, "variance_pattern_hint", tuple()),
-        getattr(f, "contraction_hint", tuple()), getattr(f, "reduction_class_hint", tuple()),
-        getattr(f, "symmetry_class_hint", tuple()), getattr(f, "rank_hint", None),
+        getattr(f, "kind", None),
+        getattr(f, "name", None),
+        getattr(f, "variance_spec", tuple()),
+        getattr(f, "tensor_space_sig", tuple()),
+        getattr(f, "basis_names", tuple()),
+        getattr(f, "typed_slots", tuple()),
+        getattr(f, "symmetry", tuple()),
+        getattr(f, "role", None),
+        getattr(f, "dimension_hint", None),
+        getattr(f, "orientation_hint", None),
+        getattr(f, "frame_hint", None),
+        getattr(f, "bundle_hint", tuple()),
+        getattr(f, "chart_hint", None),
+        getattr(f, "metric_hint", None),
+        getattr(f, "parameter_hint", tuple()),
+        getattr(f, "young_hint", tuple()),
+        getattr(f, "signature_hint", None),
+        getattr(f, "special_signature", tuple()),
+        getattr(f, "variance_pattern_hint", tuple()),
+        getattr(f, "contraction_hint", tuple()),
+        getattr(f, "reduction_class_hint", tuple()),
+        getattr(f, "symmetry_class_hint", tuple()),
+        getattr(f, "rank_hint", None),
     )
     return tuple(structural_key(x) for x in raw)
 
@@ -315,7 +377,9 @@ def canonical_mapping_key(mapping: Mapping[Any, Any]):
     return tuple(sorted((structural_key(k), structural_key(v)) for k, v in mapping.items()))
 
 
-def canonical_expr_fingerprint(obj: Any, *, dimension: Any | None = None, layer: str | None = None, policy: str | None = None):
+def canonical_expr_fingerprint(
+    obj: Any, *, dimension: Any | None = None, layer: str | None = None, policy: str | None = None
+):
     base = structural_key(obj)
     meta = []
     if dimension is not None:

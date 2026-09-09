@@ -1,25 +1,25 @@
 import sympy as sp
 
 from tensoratlas import (
-    IndexType,
     Index,
-    riemann_tensor_head,
-    weyl_tensor_head,
-    list_curvature_identity_libraries,
+    IndexType,
     apply_curvature_identity_library,
-    invariant_basis_catalog,
-    reduce_to_invariant_basis,
-    unified_tensor_normal_form,
-    compare_unified_normal_forms,
     bridge_tensor_expression,
-    roundtrip_bridge,
-    reduce_component_via_abstract,
+    compare_unified_normal_forms,
+    coordinate_chart,
     derivative_tensor_head,
     differential_invariant_basis_catalog,
-    coordinate_chart,
-    tensor_from_components,
-    indices,
     indexed,
+    indices,
+    invariant_basis_catalog,
+    list_curvature_identity_libraries,
+    reduce_component_via_abstract,
+    reduce_to_invariant_basis,
+    riemann_tensor_head,
+    roundtrip_bridge,
+    tensor_from_components,
+    unified_tensor_normal_form,
+    weyl_tensor_head,
 )
 
 
@@ -68,10 +68,10 @@ def test_unified_normal_form_matches_permuted_abstract_and_indexed_products():
     expr2 = R(_up(a), _up(b), _down(c), _down(d))
     assert compare_unified_normal_forms(expr1, expr2, dimension=4)
 
-    chart = coordinate_chart('Euclidean', 'Cartesian', 2)
-    A = tensor_from_components(chart, [[1, 0], [0, 1]], 'ul', name='A')
-    B = tensor_from_components(chart, [[2, 0], [0, 2]], 'ul', name='B')
-    i, j_down, j_up, k_down = indices('i^ j_ j^ k_')
+    chart = coordinate_chart("Euclidean", "Cartesian", 2)
+    A = tensor_from_components(chart, [[1, 0], [0, 1]], "ul", name="A")
+    B = tensor_from_components(chart, [[2, 0], [0, 2]], "ul", name="B")
+    i, j_down, j_up, k_down = indices("i^ j_ j^ k_")
     left = indexed(A, i, j_down) * indexed(B, j_up, k_down)
     right = indexed(B, j_up, k_down) * indexed(A, i, j_down)
     nf_left = unified_tensor_normal_form(left)
@@ -80,12 +80,12 @@ def test_unified_normal_form_matches_permuted_abstract_and_indexed_products():
 
 
 def test_bridge_tensor_expression_and_reduce_component_via_abstract():
-    chart = coordinate_chart('Euclidean', 'Cartesian', 2)
-    obj = tensor_from_components(chart, [[1, 0], [0, 1]], 'll', name='G')
-    abstract_obj, report = bridge_tensor_expression(obj, target='abstract', with_report=True)
-    assert report.source_layer == 'component'
+    chart = coordinate_chart("Euclidean", "Cartesian", 2)
+    obj = tensor_from_components(chart, [[1, 0], [0, 1]], "ll", name="G")
+    abstract_obj, report = bridge_tensor_expression(obj, target="abstract", with_report=True)
+    assert report.source_layer == "component"
     assert abstract_obj is not None
-    reduced = reduce_component_via_abstract(obj, tensor_registry={'G': obj}, dimension=2)
+    reduced = reduce_component_via_abstract(obj, tensor_registry={"G": obj}, dimension=2)
     assert reduced is not None
 
 
@@ -104,11 +104,11 @@ def test_identity_library_and_invariant_reduction_use_canonical_core_consistentl
 
 
 def test_bridge_roundtrip_uses_canonical_core_for_abstract_leg():
-    chart = coordinate_chart('Euclidean', 'Cartesian', 2)
-    obj = tensor_from_components(chart, [[1, 0], [0, 1]], 'll', name='G')
-    abstract_obj, report = bridge_tensor_expression(obj, target='abstract', with_report=True, dimension=2)
-    assert 'canonical_core=canonical_tensor_expression' in report.notes
-    roundtripped = roundtrip_bridge(obj, tensor_registry={'G': obj}, dimension=2)
+    chart = coordinate_chart("Euclidean", "Cartesian", 2)
+    obj = tensor_from_components(chart, [[1, 0], [0, 1]], "ll", name="G")
+    abstract_obj, report = bridge_tensor_expression(obj, target="abstract", with_report=True, dimension=2)
+    assert "canonical_core=canonical_tensor_expression" in report.notes
+    roundtripped = roundtrip_bridge(obj, tensor_registry={"G": obj}, dimension=2)
     assert roundtripped is not None
 
 

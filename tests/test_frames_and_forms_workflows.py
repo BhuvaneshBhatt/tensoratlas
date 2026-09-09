@@ -9,10 +9,10 @@ from tensoratlas import (
     first_structure_equation_residuals,
     frame_basis,
     frame_metric,
+    hodge_star,
     second_structure_equation_residuals,
     torsion_two_forms,
     wedge,
-    hodge_star,
 )
 
 

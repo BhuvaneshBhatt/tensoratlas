@@ -23,22 +23,22 @@ def test_as_tnf_array_accepts_nested_sequences():
 
 
 def test_tensorfield_accepts_nested_sequences():
-    cart = coordinate_chart('Euclidean', 'Cartesian', 2)
-    tensor = TensorField(cart, [[1, 0], [0, 1]], 'll')
+    cart = coordinate_chart("Euclidean", "Cartesian", 2)
+    tensor = TensorField(cart, [[1, 0], [0, 1]], "ll")
     assert tensor.components.shape == (2, 2)
     assert tensor.components[(1, 1)] == 1
 
 
 def test_special_tensor_classification_uses_nf_metric_path():
-    polar = coordinate_chart('Euclidean', 'Polar', 2)
-    g = metric_tensor(polar, 'll')
-    assert _classify_special_tensor(g) == 'metric_ll'
+    polar = coordinate_chart("Euclidean", "Polar", 2)
+    g = metric_tensor(polar, "ll")
+    assert _classify_special_tensor(g) == "metric_ll"
 
 
 def test_volume_form_uses_chart_sqrt_metric_det():
     from tensoratlas import coordinate_chart, volume_form
 
-    sph = coordinate_chart('Euclidean', 'Spherical', 3)
+    sph = coordinate_chart("Euclidean", "Spherical", 3)
     vol = volume_form(sph)
     r, theta, _ = sph.symbols()
     assert vol.components[(0, 1, 2)] == sp.simplify(sp.Abs(r**2 * sp.sin(theta)))

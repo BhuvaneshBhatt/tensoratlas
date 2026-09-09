@@ -1,5 +1,5 @@
-from .normal_forms import NormalFormContractResult, check_normal_form_contract
 from .bridges import BridgeContractResult, check_bridge_contract
+from .normal_forms import NormalFormContractResult, check_normal_form_contract
 from .provenance import ProvenanceContractResult, check_provenance_contract
 
 __all__ = [

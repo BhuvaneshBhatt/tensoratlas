@@ -3,6 +3,7 @@
 Run with:
     python benchmarks/benchmark_import_time.py
 """
+
 from __future__ import annotations
 
 import subprocess

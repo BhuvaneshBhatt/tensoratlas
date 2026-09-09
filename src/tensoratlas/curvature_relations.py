@@ -1,12 +1,14 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
+
 import sympy as sp
 
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
 from .conflict_priority_geometry_engine import PriorityRewriteRule, conflict_aware_priority_reduce
-from .semantic_ir import TensorExpr, ir_node, normalize_tensor_expr, curvature_ir, canonical_ir_key
+from .semantic_ir import TensorExpr, canonical_ir_key, curvature_ir, ir_node, normalize_tensor_expr
 
 
 @dataclass(frozen=True)
@@ -96,7 +98,7 @@ def _term_key(term: Any):
         return ("CurvatureExpr", term.op, tuple(_term_key(a) for a in term.args))
     try:
         return ("sympy", sp.srepr(sp.sympify(term)))
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return ("repr", repr(term))
 
 
@@ -249,7 +251,9 @@ def __getattr__(name: str) -> Any:
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-def executable_curvature_reduce(expr_or_terms: Any, *, policy: CurvatureOrientationPolicy = DEFAULT_CURVATURE_ORIENTATION_POLICY) -> ExecutableCurvatureRewriteReport:
+def executable_curvature_reduce(
+    expr_or_terms: Any, *, policy: CurvatureOrientationPolicy = DEFAULT_CURVATURE_ORIENTATION_POLICY
+) -> ExecutableCurvatureRewriteReport:
     weighted = _normalize(_weighted_terms(expr_or_terms))
     report = conflict_aware_priority_reduce(weighted, rules=get_curvature_executable_rules())
     return ExecutableCurvatureRewriteReport(
@@ -319,6 +323,8 @@ def curvature_object_to_ir(obj: Any) -> TensorExpr:
     return ir_node("scalar", payload=sp.sympify(obj))
 
 
-def curvature_reduce_to_ir(expr_or_terms: Any, *, policy: CurvatureOrientationPolicy = DEFAULT_CURVATURE_ORIENTATION_POLICY) -> TensorExpr:
+def curvature_reduce_to_ir(
+    expr_or_terms: Any, *, policy: CurvatureOrientationPolicy = DEFAULT_CURVATURE_ORIENTATION_POLICY
+) -> TensorExpr:
     report = executable_curvature_reduce(expr_or_terms, policy=policy)
     return curvature_object_to_ir(tuple(report.reduced_terms))

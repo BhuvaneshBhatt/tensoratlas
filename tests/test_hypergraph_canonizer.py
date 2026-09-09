@@ -1,17 +1,16 @@
 import sympy as sp
-
 from sympy.tensor.tensor import tensor_indices
 
 from tensoratlas import (
-    abstract_index_type,
-    ricci_tensor_head,
     abstract_hypergraph_signature,
+    abstract_index_type,
     canonical_reduce_by_hypergraph,
     canonical_reduce_contraction_graph,
     coordinate_chart,
-    tensor_from_components,
-    indices,
     indexed,
+    indices,
+    ricci_tensor_head,
+    tensor_from_components,
 )
 
 
@@ -47,10 +46,10 @@ def test_canonical_reduce_by_hypergraph_matches_under_factor_permutation():
 
 
 def test_indexed_hypergraph_reducer_is_factor_permutation_stable():
-    chart = coordinate_chart('Euclidean', 'Cartesian', 2)
-    A = tensor_from_components(chart, [[1, 0], [0, 2]], 'ul', name='A')
-    B = tensor_from_components(chart, [[3, 0], [0, 4]], 'ul', name='B')
-    i_up, j_down, j_up, k_down = indices('i^ j_ j^ k_')
+    chart = coordinate_chart("Euclidean", "Cartesian", 2)
+    A = tensor_from_components(chart, [[1, 0], [0, 2]], "ul", name="A")
+    B = tensor_from_components(chart, [[3, 0], [0, 4]], "ul", name="B")
+    i_up, j_down, j_up, k_down = indices("i^ j_ j^ k_")
     expr1 = indexed(A, i_up, j_down) * indexed(B, j_up, k_down)
     expr2 = indexed(B, j_up, k_down) * indexed(A, i_up, j_down)
     red1 = canonical_reduce_contraction_graph(expr1)

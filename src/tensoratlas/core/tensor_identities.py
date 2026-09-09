@@ -1,4 +1,5 @@
 """Epsilon, generalized-delta, and determinant-style tensor identities."""
+
 from __future__ import annotations
 
 from itertools import permutations

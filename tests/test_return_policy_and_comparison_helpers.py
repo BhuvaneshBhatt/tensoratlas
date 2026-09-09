@@ -3,7 +3,6 @@ from __future__ import annotations
 import sympy as sp
 
 from tensoratlas import (
-    simplify_object,
     coordinate_chart,
     coordinate_map,
     list_public_return_policies,
@@ -15,6 +14,7 @@ from tensoratlas import (
     returns_tnormal_forms,
     scalar_equal,
     scalar_is_zero,
+    simplify_object,
     tensor_equal,
     tensor_is_zero,
 )

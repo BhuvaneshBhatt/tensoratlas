@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import time
+
 import sympy as sp
 
-from tensoratlas import coordinate_chart, tensor_from_components, tensor_roundtrip_structured, tensor_interop_report
+from tensoratlas import coordinate_chart, tensor_from_components, tensor_interop_report, tensor_roundtrip_structured
 
 
 def main() -> None:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Mapping, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Mapping
 
 import sympy as sp
 
@@ -35,7 +35,9 @@ class Multivector:
             if sign == 0:
                 continue
             raw[canonical] = raw.get(canonical, 0) + sp.sympify(sign) * sp.sympify(coeff)
-        normalized = {blade: value for blade, value in ((blade, clean(value)) for blade, value in raw.items()) if value != 0}
+        normalized = {
+            blade: value for blade, value in ((blade, clean(value)) for blade, value in raw.items()) if value != 0
+        }
         object.__setattr__(self, "coeffs", normalized)
 
     def summary(self) -> dict[str, Any]:
@@ -147,7 +149,10 @@ class Multivector:
     lcontract = left_contraction
 
     def reverse(self) -> "Multivector":
-        return Multivector(self.algebra, {blade: ((-1) ** (len(blade) * (len(blade) - 1) // 2)) * coeff for blade, coeff in self.coeffs.items()})
+        return Multivector(
+            self.algebra,
+            {blade: ((-1) ** (len(blade) * (len(blade) - 1) // 2)) * coeff for blade, coeff in self.coeffs.items()},
+        )
 
     rev = reverse
 

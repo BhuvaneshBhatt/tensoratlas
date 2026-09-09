@@ -1,4 +1,5 @@
 """Sparse multiterm identity reduction for semantic tensor expressions."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -59,9 +60,7 @@ class LinearIdentity:
         pivot = self.pivot_key
         coeff = self.pivot_coefficient
         return tuple(
-            TensorTerm(-term.coefficient / coeff, term.factors)
-            for term in self.expression.terms
-            if term.key() != pivot
+            TensorTerm(-term.coefficient / coeff, term.factors) for term in self.expression.terms if term.key() != pivot
         )
 
 
@@ -119,8 +118,7 @@ class MultitermReductionSystem:
             if target is None:
                 continue
             replacements = [
-                TensorTerm(target.coefficient * item.coefficient, item.factors)
-                for item in identity.replacement_terms()
+                TensorTerm(target.coefficient * item.coefficient, item.factors) for item in identity.replacement_terms()
             ]
             new_terms = [term for term in terms if term.key() != pivot]
             new_terms.extend(replacements)
@@ -129,12 +127,16 @@ class MultitermReductionSystem:
         return False, expression, None
 
 
-def reduce_multiterm(expression: TensorExpr, identities: Iterable[LinearIdentity], *, max_steps: int = 256) -> TensorExpr:
+def reduce_multiterm(
+    expression: TensorExpr, identities: Iterable[LinearIdentity], *, max_steps: int = 256
+) -> TensorExpr:
     """Reduce an expression with a temporary multiterm-reduction system."""
     return MultitermReductionSystem(tuple(identities), max_steps=max_steps).reduce(expression)
 
 
-def reduce_multiterm_with_trace(expression: TensorExpr, identities: Iterable[LinearIdentity], *, max_steps: int = 256) -> ReductionResult:
+def reduce_multiterm_with_trace(
+    expression: TensorExpr, identities: Iterable[LinearIdentity], *, max_steps: int = 256
+) -> ReductionResult:
     """Reduce an expression and return a compact proof trace."""
     return MultitermReductionSystem(tuple(identities), max_steps=max_steps).reduce_with_trace(expression)
 
@@ -147,7 +149,9 @@ def identity_from_expression(expression: TensorExpr, *, name: str = "identity") 
     return LinearIdentity(expr, name=name, preferred_pivot_key=expr.terms[0].key())
 
 
-def first_bianchi_identity(curvature: TensorHead, raised: AbstractIndex, first: AbstractIndex, second: AbstractIndex, third: AbstractIndex) -> LinearIdentity:
+def first_bianchi_identity(
+    curvature: TensorHead, raised: AbstractIndex, first: AbstractIndex, second: AbstractIndex, third: AbstractIndex
+) -> LinearIdentity:
     """Return the mixed-curvature first Bianchi relation as a linear identity."""
     if curvature.rank != 4 or curvature.variance != ("up", "down", "down", "down"):
         raise TensorKernelError("Expected mixed curvature head with variance (^a, _b, _c, _d).")
@@ -160,17 +164,28 @@ def first_bianchi_identity(curvature: TensorHead, raised: AbstractIndex, first: 
     return LinearIdentity(reduced, name="first_bianchi", preferred_pivot_key=max(term.key() for term in reduced.terms))
 
 
-def first_bianchi_reduction_system(curvature: TensorHead, raised: AbstractIndex, first: AbstractIndex, second: AbstractIndex, third: AbstractIndex) -> MultitermReductionSystem:
+def first_bianchi_reduction_system(
+    curvature: TensorHead, raised: AbstractIndex, first: AbstractIndex, second: AbstractIndex, third: AbstractIndex
+) -> MultitermReductionSystem:
     """Create a reducer for one concrete first-Bianchi index orbit."""
     return MultitermReductionSystem((first_bianchi_identity(curvature, raised, first, second, third),))
 
 
-def reduce_first_bianchi(expression: TensorExpr, curvature: TensorHead, raised: AbstractIndex, first: AbstractIndex, second: AbstractIndex, third: AbstractIndex) -> TensorExpr:
+def reduce_first_bianchi(
+    expression: TensorExpr,
+    curvature: TensorHead,
+    raised: AbstractIndex,
+    first: AbstractIndex,
+    second: AbstractIndex,
+    third: AbstractIndex,
+) -> TensorExpr:
     """Reduce an expression modulo one concrete first-Bianchi cyclic relation."""
     return first_bianchi_reduction_system(curvature, raised, first, second, third).reduce(expression)
 
 
-def cyclic_identity(head: TensorHead, indices: Sequence[AbstractIndex], cycle_slots: Sequence[int], *, name: str = "cyclic_identity") -> LinearIdentity:
+def cyclic_identity(
+    head: TensorHead, indices: Sequence[AbstractIndex], cycle_slots: Sequence[int], *, name: str = "cyclic_identity"
+) -> LinearIdentity:
     """Create a linear identity from a cyclic sum over selected slots.
 
     The supplied ``indices`` sequence is the full indexed tensor argument list.
@@ -197,7 +212,13 @@ def cyclic_identity(head: TensorHead, indices: Sequence[AbstractIndex], cycle_sl
     return LinearIdentity(reduced, name=name, preferred_pivot_key=max(term.key() for term in reduced.terms))
 
 
-def antisymmetrized_identity(head: TensorHead, indices: Sequence[AbstractIndex], antisym_slots: Sequence[int], *, name: str = "antisymmetrized_identity") -> LinearIdentity:
+def antisymmetrized_identity(
+    head: TensorHead,
+    indices: Sequence[AbstractIndex],
+    antisym_slots: Sequence[int],
+    *,
+    name: str = "antisymmetrized_identity",
+) -> LinearIdentity:
     """Create a total antisymmetrization identity over selected slots.
 
     This is useful for Schouten- and dimension-dependent identities: when more
@@ -248,7 +269,9 @@ def dimension_dependent_antisymmetry_identity(
     return antisymmetrized_identity(head, indices, slots, name=name)
 
 
-def schouten_identity(head: TensorHead, indices: Sequence[AbstractIndex], antisym_slots: Sequence[int], *, dimension: int | None = None) -> LinearIdentity:
+def schouten_identity(
+    head: TensorHead, indices: Sequence[AbstractIndex], antisym_slots: Sequence[int], *, dimension: int | None = None
+) -> LinearIdentity:
     """Alias for a dimension-dependent total-antisymmetry relation."""
     return dimension_dependent_antisymmetry_identity(
         head,
@@ -259,7 +282,12 @@ def schouten_identity(head: TensorHead, indices: Sequence[AbstractIndex], antisy
     )
 
 
-def identity_orbit(identity: LinearIdentity, index_renamings: Iterable[dict[AbstractIndex, AbstractIndex]], *, name_prefix: str | None = None) -> tuple[LinearIdentity, ...]:
+def identity_orbit(
+    identity: LinearIdentity,
+    index_renamings: Iterable[dict[AbstractIndex, AbstractIndex]],
+    *,
+    name_prefix: str | None = None,
+) -> tuple[LinearIdentity, ...]:
     """Generate renamed copies of a linear identity.
 
     This small helper covers many practical curvature-identity use cases without
@@ -289,12 +317,13 @@ def identity_orbit(identity: LinearIdentity, index_renamings: Iterable[dict[Abst
         out.append(LinearIdentity(TensorExpr(tuple(terms)), name=label, preferred_pivot_key=preferred))
     return tuple(out)
 
+
 @dataclass(frozen=True, slots=True)
 class IdentityBasis:
     """Sparse row-echelon basis for homogeneous tensor identities.
 
     The basis orients each relation by its largest canonical monomial key and
-    stores normalized replacement terms.  It is intentionally sparse and uses
+    stores normalized replacement terms.  It is sparse and uses
     exact rational arithmetic, making it suitable for bounded tensor-polynomial
     reductions without invoking scalar CAS simplification.
     """
@@ -303,7 +332,12 @@ class IdentityBasis:
 
     @classmethod
     def from_expressions(cls, expressions: Iterable[TensorExpr], *, name: str = "identity") -> "IdentityBasis":
-        return cls(tuple(identity_from_expression(expr, name=f"{name}_{number}") for number, expr in enumerate(expressions, start=1)))
+        return cls(
+            tuple(
+                identity_from_expression(expr, name=f"{name}_{number}")
+                for number, expr in enumerate(expressions, start=1)
+            )
+        )
 
     @property
     def pivot_keys(self) -> tuple[TermKey, ...]:
@@ -330,13 +364,17 @@ def identity_basis(identities: Iterable[LinearIdentity]) -> IdentityBasis:
     return IdentityBasis(tuple(identities))
 
 
-def expression_from_coefficient_map(coefficients: Mapping[TermKey, Fraction], representatives: Mapping[TermKey, tuple]) -> TensorExpr:
+def expression_from_coefficient_map(
+    coefficients: Mapping[TermKey, Fraction], representatives: Mapping[TermKey, tuple]
+) -> TensorExpr:
     """Reconstruct an expression from sparse coefficients and factor representatives."""
     terms = [TensorTerm(coeff, representatives[key]) for key, coeff in coefficients.items() if coeff]
     return canonicalize(TensorExpr(tuple(terms)))
 
 
-def generate_renaming_orbit(identity: LinearIdentity, replacements: Sequence[tuple[AbstractIndex, ...]], *, name_prefix: str | None = None) -> tuple[LinearIdentity, ...]:
+def generate_renaming_orbit(
+    identity: LinearIdentity, replacements: Sequence[tuple[AbstractIndex, ...]], *, name_prefix: str | None = None
+) -> tuple[LinearIdentity, ...]:
     """Generate identity copies by replacing the identity's sorted free-index set.
 
     This is a convenience wrapper for curvature and Schouten calculations where
@@ -354,12 +392,20 @@ def generate_renaming_orbit(identity: LinearIdentity, replacements: Sequence[tup
     return identity_orbit(identity, mappings, name_prefix=name_prefix)
 
 
-def young_antisymmetry_identity(head: TensorHead, indices: Sequence[AbstractIndex], column_slots: Sequence[int], *, name: str = "young_column_antisymmetry") -> LinearIdentity:
+def young_antisymmetry_identity(
+    head: TensorHead,
+    indices: Sequence[AbstractIndex],
+    column_slots: Sequence[int],
+    *,
+    name: str = "young_column_antisymmetry",
+) -> LinearIdentity:
     """Return the antisymmetry relation associated with one Young-tableau column."""
     return antisymmetrized_identity(head, indices, column_slots, name=name)
 
 
-def young_row_symmetry_identity(head: TensorHead, indices: Sequence[AbstractIndex], row_slots: Sequence[int], *, name: str = "young_row_symmetry") -> LinearIdentity:
+def young_row_symmetry_identity(
+    head: TensorHead, indices: Sequence[AbstractIndex], row_slots: Sequence[int], *, name: str = "young_row_symmetry"
+) -> LinearIdentity:
     """Return adjacent pair-symmetry relations for a Young-tableau row."""
     if len(indices) != head.rank:
         raise TensorKernelError("Identity indices must match tensor rank.")
@@ -375,7 +421,9 @@ def young_row_symmetry_identity(head: TensorHead, indices: Sequence[AbstractInde
     return LinearIdentity(reduced, name=name, preferred_pivot_key=max(term.key() for term in reduced.terms))
 
 
-def identity_closure(identities: Iterable[LinearIdentity], renamings: Iterable[dict[AbstractIndex, AbstractIndex]] = ()) -> IdentityBasis:
+def identity_closure(
+    identities: Iterable[LinearIdentity], renamings: Iterable[dict[AbstractIndex, AbstractIndex]] = ()
+) -> IdentityBasis:
     """Return a sparse identity basis including optional renamed identity copies."""
     base = tuple(identities)
     extra = []
@@ -384,7 +432,9 @@ def identity_closure(identities: Iterable[LinearIdentity], renamings: Iterable[d
     return IdentityBasis(base + tuple(extra))
 
 
-def _coefficient_map_and_representatives(expression: TensorExpr) -> tuple[dict[TermKey, Fraction], dict[TermKey, tuple]]:
+def _coefficient_map_and_representatives(
+    expression: TensorExpr,
+) -> tuple[dict[TermKey, Fraction], dict[TermKey, tuple]]:
     expr = canonicalize(expression)
     coeffs: dict[TermKey, Fraction] = {}
     reps: dict[TermKey, tuple] = {}
@@ -432,7 +482,9 @@ def normal_form(expression: TensorExpr, identities: Iterable[LinearIdentity], *,
     return echelon_identity_basis(tuple(identities)).reduce(expression, max_steps=max_steps)
 
 
-def normal_form_with_trace(expression: TensorExpr, identities: Iterable[LinearIdentity], *, max_steps: int = 1024) -> ReductionResult:
+def normal_form_with_trace(
+    expression: TensorExpr, identities: Iterable[LinearIdentity], *, max_steps: int = 1024
+) -> ReductionResult:
     """Reduce an expression with an echelonized basis and return the trace."""
     return echelon_identity_basis(tuple(identities)).reduce_with_trace(expression, max_steps=max_steps)
 
@@ -459,7 +511,13 @@ def weyl_ricci_scalar_decomposition_identity(
     expr = (
         riemann(a, b, c, d)
         - weyl(a, b, c, d)
-        - coeff1 * (metric(a, c) * ricci(b, d) - metric(a, d) * ricci(b, c) - metric(b, c) * ricci(a, d) + metric(b, d) * ricci(a, c))
+        - coeff1
+        * (
+            metric(a, c) * ricci(b, d)
+            - metric(a, d) * ricci(b, c)
+            - metric(b, c) * ricci(a, d)
+            + metric(b, d) * ricci(a, c)
+        )
         + coeff2 * scalar() * (metric(a, c) * metric(b, d) - metric(a, d) * metric(b, c))
     )
     reduced = canonicalize(expr)

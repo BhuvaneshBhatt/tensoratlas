@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import sympy as sp
 
-from tensoratlas.examples.physical_tensors import physical_tensor_workflow, quadrupole_moment_disk_example, stress_strain_stiffness_example
+from tensoratlas.examples.physical_tensors import (
+    physical_tensor_workflow,
+    quadrupole_moment_disk_example,
+    stress_strain_stiffness_example,
+)
 from tensoratlas.examples.tensor_theory import (
     basis_change_example,
     dual_basis_example,

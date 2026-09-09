@@ -1,10 +1,11 @@
 """Structural variational and perturbative tensor workflows.
 
-The routines in this module deliberately operate on the backend-light semantic
+The routines in this module operate on the backend-light semantic
 kernel.  They provide bounded product-rule variation, integration by parts with
 optional boundary bookkeeping, common metric-variation identities, and fixed
 order tensor perturbation expansion.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -19,7 +20,9 @@ from .tensor_expr import TensorExpr, TensorFactor, TensorTerm, canonicalize
 from .tensor_heads import TensorHead
 
 
-def _fresh_index(base: str, index_type: IndexType, used: set[tuple[str, IndexType]], *, variance: str = "up") -> AbstractIndex:
+def _fresh_index(
+    base: str, index_type: IndexType, used: set[tuple[str, IndexType]], *, variance: str = "up"
+) -> AbstractIndex:
     counter = 1
     while True:
         name = f"{base}{counter}"
@@ -100,7 +103,9 @@ def vary(
     return canonicalize(TensorExpr(tuple(terms)))
 
 
-def variation_of_factor(factor: TensorFactor, replacement_head: TensorHead | None = None, *, prefix: str = "d") -> TensorExpr:
+def variation_of_factor(
+    factor: TensorFactor, replacement_head: TensorHead | None = None, *, prefix: str = "d"
+) -> TensorExpr:
     """Return the structural variation of a single tensor factor."""
     return (replacement_head or variation_head(factor.head, prefix=prefix))(*factor.indices)
 
@@ -123,7 +128,13 @@ def inverse_metric_variation(
     used.add((c.name, c.index_type))
     d = _fresh_index("v", right.index_type, used, variance="up")
     dg = metric_variation or variation_head(metric)
-    inert_inverse = TensorHead(inverse_metric_factor.head.name, inverse_metric_factor.head.index_types, symmetry="none", variance=(None, None), role="tensor")
+    inert_inverse = TensorHead(
+        inverse_metric_factor.head.name,
+        inverse_metric_factor.head.index_types,
+        symmetry="none",
+        variance=(None, None),
+        role="tensor",
+    )
     inert_dg = TensorHead(dg.name, dg.index_types, symmetry="none", variance=(None, None), role="tensor")
     return canonicalize(-(inert_inverse(left, c) * inert_inverse(right, d) * inert_dg(-c, -d)))
 
@@ -141,12 +152,18 @@ def metric_density_variation(
         raise TensorKernelError("Expected an inverse metric for the supplied index type.")
     a = AbstractIndex("v1", index_type, "up")
     b = AbstractIndex("v2", index_type, "up")
-    inert_inverse = TensorHead(inverse_metric.name, inverse_metric.index_types, symmetry="none", variance=(None, None), role="tensor")
-    inert_metric_variation = TensorHead(metric_variation.name, metric_variation.index_types, symmetry="none", variance=(None, None), role="tensor")
+    inert_inverse = TensorHead(
+        inverse_metric.name, inverse_metric.index_types, symmetry="none", variance=(None, None), role="tensor"
+    )
+    inert_metric_variation = TensorHead(
+        metric_variation.name, metric_variation.index_types, symmetry="none", variance=(None, None), role="tensor"
+    )
     return canonicalize(Fraction(1, 2) * density() * inert_inverse(a, b) * inert_metric_variation(-a, -b))
 
 
-def derivative_of_expression(operator: DerivativeOperator, expression: TensorExpr, derivative_index: AbstractIndex) -> TensorExpr:
+def derivative_of_expression(
+    operator: DerivativeOperator, expression: TensorExpr, derivative_index: AbstractIndex
+) -> TensorExpr:
     """Apply a structural derivative to an expression."""
     return operator.apply(expression, derivative_index, expand_products=True)
 
@@ -289,7 +306,9 @@ class PerturbativeExpression:
         return {order: self.order(order) for order in orders}
 
 
-def _cartesian_factor_choices(choices: Sequence[Sequence[tuple[int, TensorFactor]]]) -> Iterable[tuple[tuple[int, TensorFactor], ...]]:
+def _cartesian_factor_choices(
+    choices: Sequence[Sequence[tuple[int, TensorFactor]]],
+) -> Iterable[tuple[tuple[int, TensorFactor], ...]]:
     if not choices:
         yield ()
         return
@@ -299,7 +318,9 @@ def _cartesian_factor_choices(choices: Sequence[Sequence[tuple[int, TensorFactor
             yield (item,) + tail
 
 
-def perturbative_expand(expression: TensorExpr, rules: Sequence[PerturbationRule], *, max_order: int = 1) -> PerturbativeExpression:
+def perturbative_expand(
+    expression: TensorExpr, rules: Sequence[PerturbationRule], *, max_order: int = 1
+) -> PerturbativeExpression:
     """Expand tensor factors under fixed-order additive perturbations."""
     expr = canonicalize(expression)
     rule_by_head = {rule.base: rule for rule in rules}
@@ -348,11 +369,18 @@ def christoffel_variation(
     left = operator.derivative_factor(_single_factor(metric_variation(second_lower, -dummy)), first_lower)
     middle = operator.derivative_factor(_single_factor(metric_variation(first_lower, -dummy)), second_lower)
     right = operator.derivative_factor(_single_factor(metric_variation(first_lower, second_lower)), -dummy)
-    inert_inverse = TensorHead(inverse_metric.name, inverse_metric.index_types, symmetry="none", variance=(None, None), role="tensor")
+    inert_inverse = TensorHead(
+        inverse_metric.name, inverse_metric.index_types, symmetry="none", variance=(None, None), role="tensor"
+    )
     return canonicalize(Fraction(1, 2) * inert_inverse(upper, dummy) * (left + middle - right))
 
 
-def ricci_variation(connection_variation: TensorHead, operator: DerivativeOperator, first_lower: AbstractIndex, second_lower: AbstractIndex) -> TensorExpr:
+def ricci_variation(
+    connection_variation: TensorHead,
+    operator: DerivativeOperator,
+    first_lower: AbstractIndex,
+    second_lower: AbstractIndex,
+) -> TensorExpr:
     """Return ``delta Ric_ab = D_c delta Gamma^c_ab - D_b delta Gamma^c_ac``."""
     if connection_variation.rank != 3 or connection_variation.variance != ("up", "down", "down"):
         raise TensorKernelError("Ricci variation expects a connection-variation head with variance (^a,_b,_c).")
@@ -386,8 +414,12 @@ def scalar_curvature_variation(
     c = _fresh_index("v", first.index_type, used, variance="up")
     used.add((c.name, c.index_type))
     d = _fresh_index("v", first.index_type, used, variance="up")
-    inert_inverse = TensorHead(inverse_metric.name, inverse_metric.index_types, symmetry="none", variance=(None, None), role="tensor")
-    inert_metric_variation = TensorHead(metric_variation.name, metric_variation.index_types, symmetry="none", variance=(None, None), role="tensor")
+    inert_inverse = TensorHead(
+        inverse_metric.name, inverse_metric.index_types, symmetry="none", variance=(None, None), role="tensor"
+    )
+    inert_metric_variation = TensorHead(
+        metric_variation.name, metric_variation.index_types, symmetry="none", variance=(None, None), role="tensor"
+    )
     return canonicalize(
         inert_inverse(first, second) * ricci_variation_head(-first, -second)
         - inert_inverse(first, c) * inert_inverse(second, d) * ricci(-c, -d) * inert_metric_variation(-first, -second)
@@ -413,15 +445,25 @@ def einstein_hilbert_metric_variation_density(
     c = _fresh_index("v", first.index_type, used, variance="up")
     used.add((c.name, c.index_type))
     d = _fresh_index("v", first.index_type, used, variance="up")
-    inert_inverse = TensorHead(inverse_metric.name, inverse_metric.index_types, symmetry="none", variance=(None, None), role="tensor")
-    inert_metric_variation = TensorHead(metric_variation.name, metric_variation.index_types, symmetry="none", variance=(None, None), role="tensor")
-    return canonicalize(-density() * inert_inverse(first, c) * inert_inverse(second, d) * einstein(-c, -d) * inert_metric_variation(-first, -second))
+    inert_inverse = TensorHead(
+        inverse_metric.name, inverse_metric.index_types, symmetry="none", variance=(None, None), role="tensor"
+    )
+    inert_metric_variation = TensorHead(
+        metric_variation.name, metric_variation.index_types, symmetry="none", variance=(None, None), role="tensor"
+    )
+    return canonicalize(
+        -density()
+        * inert_inverse(first, c)
+        * inert_inverse(second, d)
+        * einstein(-c, -d)
+        * inert_metric_variation(-first, -second)
+    )
 
 
 def stress_energy_from_metric_variation(density: TensorHead, matter_variation_coefficient: TensorExpr) -> TensorExpr:
     """Return the structural stress-energy density coefficient ``-2 * coefficient``.
 
-    This helper intentionally leaves division by the volume density to caller
+    This helper leaves division by the volume density to caller
     convention; the returned expression is the tensor-density numerator.
     """
     if density.rank != 0:
@@ -447,6 +489,8 @@ def metric_gauge_variation(
     return canonicalize(operator.derivative_factor(xi_b, first_lower) + operator.derivative_factor(xi_a, second_lower))
 
 
-def expand_metric_perturbation_to_order(expression: TensorExpr, metric: TensorHead, perturbation: TensorHead, *, max_order: int) -> dict[int, TensorExpr]:
+def expand_metric_perturbation_to_order(
+    expression: TensorExpr, metric: TensorHead, perturbation: TensorHead, *, max_order: int
+) -> dict[int, TensorExpr]:
     """Return each fixed perturbative order for ``metric -> metric + eps*h``."""
     return perturbative_expand(expression, [PerturbationRule(metric, perturbation)], max_order=max_order).as_dict()

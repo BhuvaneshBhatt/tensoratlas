@@ -1,11 +1,11 @@
 from tensoratlas import (
     IndexedNormalizationConfig,
+    TensorObject,
     build_contraction_graph,
     build_contraction_plan,
     coordinate_chart,
     indexed,
     indices,
-    TensorObject,
 )
 from tensoratlas.tensor_algebra import kronecker_delta_tensor, metric_tensor, tensor_product
 from tensoratlas.tensorform_planning import _estimate_factor_cost
@@ -14,7 +14,9 @@ from tensoratlas.tensorform_planning import _estimate_factor_cost
 def _planner_expr(shared=True):
     chart = coordinate_chart("Euclidean", "Cartesian", 3)
     delta = TensorObject.from_tensor_field(kronecker_delta_tensor(chart), name="δ")
-    metric = TensorObject.from_tensor_field(metric_tensor(chart, "ll"), name="g", symmetry_metadata={"symmetric": ((0, 1),)})
+    metric = TensorObject.from_tensor_field(
+        metric_tensor(chart, "ll"), name="g", symmetry_metadata={"symmetric": ((0, 1),)}
+    )
     if shared:
         i, j, k, l = indices("i^ j_ j^ k_")
         return tensor_product(indexed(delta, i, j), indexed(delta, k, l))

@@ -1,7 +1,7 @@
-import sympy as sp
 import pytest
+import sympy as sp
 
-from tensoratlas.core.coordinate_map_data import (
+from tensoratlas.core.coordinate_maps import (
     catalog_transition_map,
     coordinate_map_data,
     standard_coordinate_system_data,

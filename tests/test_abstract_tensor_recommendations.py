@@ -1,25 +1,25 @@
 import sympy as sp
 
 from tensoratlas import (
-    IndexType,
+    CurvatureIdentity,
     Index,
-    metric,
-    riemann_tensor_head,
-    torsion,
+    IndexType,
+    abstract_normal_form,
+    apply_covariant_derivative,
+    apply_curvature_identity,
+    classify_differential_invariants,
+    compare_normal_forms,
     connection,
     covariant_derivative_operator,
-    apply_covariant_derivative,
-    derivative_commutator,
     decompose_tableau_product,
-    representation_reduce,
-    classify_differential_invariants,
+    derivative_commutator,
     differential_invariant_basis_catalog,
-    abstract_normal_form,
-    compare_normal_forms,
     list_curvature_identities,
-    apply_curvature_identity,
+    metric,
+    representation_reduce,
+    riemann_tensor_head,
     simplify_with_identity_library,
-    CurvatureIdentity,
+    torsion,
 )
 
 

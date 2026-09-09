@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+
 import sympy as sp
 
 from tensoratlas import ScalarField, VectorField, coordinate_chart

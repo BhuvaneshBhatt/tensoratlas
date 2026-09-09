@@ -1,13 +1,12 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-from .semantic_ir import TensorExpr, TensorExpr, canonical_ir_key, rewrite_with_provenance
-from .ir_rewriting import rewrite_tensor_expr, materialize_ir_native
-from .ir_curvature_rewriting import execute_ir_curvature_rewriting
 from .ir_curvature_completion import compile_indexed_tensor_to_curvature_ir, rewrite_operator_ir_node
+from .ir_curvature_rewriting import execute_ir_curvature_rewriting
+from .ir_rewriting import materialize_ir_native, rewrite_tensor_expr
+from .semantic_ir import TensorExpr, canonical_ir_key, rewrite_with_provenance
 
 
 @dataclass(frozen=True)
@@ -93,7 +92,10 @@ def _annotate_curvature_metadata(node: TensorExpr) -> TensorExpr:
         fam = md.get("family", "")
         md.setdefault("preferred_basis", "curvature_family")
         md.setdefault("target_family", fam)
-        md.setdefault("decomposition_rank", 0 if fam in {"ScalarCurvature"} else (1 if fam in {"Ricci", "Einstein", "Metric"} else 2))
+        md.setdefault(
+            "decomposition_rank",
+            0 if fam in {"ScalarCurvature"} else (1 if fam in {"Ricci", "Einstein", "Metric"} else 2),
+        )
         md.setdefault("contraction_depth", 0)
     elif node.kind == "curvature_contraction":
         md.setdefault("preferred_basis", "contracted_curvature")
@@ -138,12 +140,26 @@ def _annotate_curvature_metadata(node: TensorExpr) -> TensorExpr:
 def canonicalize_curvature_ir_node(node: TensorExpr) -> TensorExpr:
     children = tuple(canonicalize_curvature_ir_node(ch) for ch in node.children)
     if node.kind in {
-        "curvature_linear_combo", "indexed_expr:add", "indexed_expr:tensor_product", "indexed_expr:mul",
-        "scalar:add", "scalar:mul", "contraction", "wedge"
+        "curvature_linear_combo",
+        "indexed_expr:add",
+        "indexed_expr:tensor_product",
+        "indexed_expr:mul",
+        "scalar:add",
+        "scalar:mul",
+        "contraction",
+        "wedge",
     }:
         children = tuple(sorted(children, key=_curvature_nf_key))
-    rebuilt = TensorExpr(kind=node.kind, payload=node.payload, children=children, metadata=dict(node.metadata), provenance=node.provenance)
-    return rewrite_with_provenance(node, rebuilt, rule="canonicalize_curvature_ir_node", source="curvature_normal_forms")
+    rebuilt = TensorExpr(
+        kind=node.kind,
+        payload=node.payload,
+        children=children,
+        metadata=dict(node.metadata),
+        provenance=node.provenance,
+    )
+    return rewrite_with_provenance(
+        node, rebuilt, rule="canonicalize_curvature_ir_node", source="curvature_normal_forms"
+    )
 
 
 def canonicalize_indexed_tensor_expr(obj: Any) -> IndexedTensorExprCanonicalizationReport:
@@ -220,7 +236,9 @@ def _build_overlap_witnesses(primary: TensorExpr, alternate: TensorExpr) -> tupl
 
 def _family_diagnostics(primary: TensorExpr, witnesses: tuple[OverlapWitness, ...]) -> tuple[RuleFamilyDiagnostic, ...]:
     families = {}
-    seed_fams = [str(primary.metadata.get("family") or primary.kind)] + [str(ch.metadata.get("family") or ch.metadata.get("target_family") or ch.kind) for ch in primary.children]
+    seed_fams = [str(primary.metadata.get("family") or primary.kind)] + [
+        str(ch.metadata.get("family") or ch.metadata.get("target_family") or ch.kind) for ch in primary.children
+    ]
     for fam in seed_fams:
         if fam not in families:
             families[fam] = {"rules": [], "overlap": 0, "unresolved": 0}
@@ -232,13 +250,15 @@ def _family_diagnostics(primary: TensorExpr, witnesses: tuple[OverlapWitness, ..
                 families[fam]["unresolved"] += 1
     out = []
     for fam, stats in sorted(families.items()):
-        out.append(RuleFamilyDiagnostic(
-            family=fam,
-            rule_names=tuple(sorted(set(stats["rules"]))),
-            overlap_count=int(stats["overlap"]),
-            unresolved_count=int(stats["unresolved"]),
-            metadata={},
-        ))
+        out.append(
+            RuleFamilyDiagnostic(
+                family=fam,
+                rule_names=tuple(sorted(set(stats["rules"]))),
+                overlap_count=int(stats["overlap"]),
+                unresolved_count=int(stats["unresolved"]),
+                metadata={},
+            )
+        )
     return tuple(out)
 
 
@@ -277,21 +297,39 @@ def _rewrite_metric_curvature_operator_once(node: TensorExpr):
         child = node.children[0]
         fam = child.metadata.get("family")
         if fam == "Metric":
-            return TensorExpr(kind="metric_connection_derivative", children=(child,), metadata=dict(node.metadata)), ("metric_derivative_to_connection_semantics",)
+            return TensorExpr(kind="metric_connection_derivative", children=(child,), metadata=dict(node.metadata)), (
+                "metric_derivative_to_connection_semantics",
+            )
         if fam in {"Riemann", "Ricci", "Weyl", "Einstein", "ScalarCurvature"}:
-            return TensorExpr(kind="curvature_connection_derivative", children=(child,), metadata=dict(node.metadata)), ("curvature_derivative_to_connection_semantics",)
+            return TensorExpr(
+                kind="curvature_connection_derivative", children=(child,), metadata=dict(node.metadata)
+            ), ("curvature_derivative_to_connection_semantics",)
 
     if node.kind == "hodge" and len(node.children) == 1 and node.children[0].kind == "wedge":
-        return TensorExpr(kind="hodge_wedge_semantic", children=node.children[0].children, metadata=dict(node.metadata)), ("hodge_wedge_semantic_lift",)
+        return TensorExpr(
+            kind="hodge_wedge_semantic", children=node.children[0].children, metadata=dict(node.metadata)
+        ), ("hodge_wedge_semantic_lift",)
 
-    if node.kind == "lie" and len(node.children) == 1 and node.children[0].metadata.get("family") in {"Riemann", "Ricci", "Weyl", "Einstein", "ScalarCurvature"}:
-        return TensorExpr(kind="curvature_lie_semantic", children=node.children, metadata=dict(node.metadata)), ("curvature_lie_semantic_lift",)
+    if (
+        node.kind == "lie"
+        and len(node.children) == 1
+        and node.children[0].metadata.get("family") in {"Riemann", "Ricci", "Weyl", "Einstein", "ScalarCurvature"}
+    ):
+        return TensorExpr(kind="curvature_lie_semantic", children=node.children, metadata=dict(node.metadata)), (
+            "curvature_lie_semantic_lift",
+        )
 
     if node.kind == "interior" and len(node.children) == 1 and node.children[0].kind == "wedge":
-        return TensorExpr(kind="interior_wedge_semantic", children=node.children[0].children, metadata=dict(node.metadata)), ("interior_wedge_semantic_lift",)
+        return TensorExpr(
+            kind="interior_wedge_semantic", children=node.children[0].children, metadata=dict(node.metadata)
+        ), ("interior_wedge_semantic_lift",)
 
     if node.kind == "wedge" and node.children and all(ch.kind == "interior" for ch in node.children):
-        return TensorExpr(kind="interior_wedge_semantic", children=tuple(ch.children[0] for ch in node.children), metadata=dict(node.metadata)), ("interior_wedge_semantic_lift",)
+        return TensorExpr(
+            kind="interior_wedge_semantic",
+            children=tuple(ch.children[0] for ch in node.children),
+            metadata=dict(node.metadata),
+        ), ("interior_wedge_semantic_lift",)
 
     return node, tuple()
 
@@ -303,7 +341,15 @@ def _rewrite_semantic_ops_recursive(node: TensorExpr):
         nch, appl = _rewrite_semantic_ops_recursive(ch)
         children.append(nch)
         applied_all.extend(appl)
-    node = canonicalize_curvature_ir_node(TensorExpr(kind=node.kind, payload=node.payload, children=tuple(children), metadata=dict(node.metadata), provenance=node.provenance))
+    node = canonicalize_curvature_ir_node(
+        TensorExpr(
+            kind=node.kind,
+            payload=node.payload,
+            children=tuple(children),
+            metadata=dict(node.metadata),
+            provenance=node.provenance,
+        )
+    )
     changed = True
     while changed:
         node2, appl = _rewrite_metric_curvature_operator_once(node)

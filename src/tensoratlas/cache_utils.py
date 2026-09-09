@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from collections.abc import MutableMapping
 from threading import RLock
-from typing import Iterator, TypeVar, Generic
+from typing import Generic, Iterator, TypeVar
 
 K = TypeVar("K")
 V = TypeVar("V")

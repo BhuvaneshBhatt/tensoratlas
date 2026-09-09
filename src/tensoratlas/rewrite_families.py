@@ -1,16 +1,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Sequence, Mapping
+from typing import Any, Callable, Mapping, Sequence
 
 import sympy as sp
 
 from .abstract_tensor import (
-    structural_simplify,
+    invariant_simplify,
     metric_simplify,
     multiterm_simplify,
-    invariant_simplify,
     simplify_abstract,
+    structural_simplify,
 )
 from .indexed_api import canonicalize_indexed_expression, normalize_indexed_expression
 
@@ -25,8 +25,6 @@ class RewriteFamily:
     diagnostics: bool = False
     mode_group: str | None = None
     modes: tuple[str, ...] = tuple()
-
-
 
 
 @dataclass(frozen=True)
@@ -77,7 +75,7 @@ class RewriteDiagnostics:
     applied_families: tuple[str, ...]
     changed_families: tuple[str, ...]
     iterations: Mapping[str, int] = field(default_factory=dict)
-    mutually_exclusive_resolutions: tuple[tuple[str, str], ...] = tuple()
+    exclusive_resolutions: tuple[tuple[str, str], ...] = tuple()
 
 
 def _abstract_linearity(expr, **kwargs):
@@ -113,17 +111,111 @@ def _indexed_all(expr, **kwargs):
 
 
 _ABSTRACT_FAMILIES: dict[str, tuple[RewriteFamily, Callable[..., Any]]] = {
-    "linearity": (RewriteFamily("linearity", "abstract", "Abstract rewrite family: linearity.", priority=10, fixed_point_policy="single_pass", diagnostics=True), _abstract_linearity),
-    "metric_delta": (RewriteFamily("metric_delta", "abstract", "Abstract rewrite family: metric/delta reductions.", priority=20, fixed_point_policy="fixed_point", diagnostics=True, mode_group="canonicalization", modes=("fast", "full")), _abstract_metric),
-    "multiterm": (RewriteFamily("multiterm", "abstract", "Abstract rewrite family: multi-term identities.", priority=30, fixed_point_policy="single_pass", diagnostics=True, mode_group="canonicalization", modes=("full",)), _abstract_multiterm),
-    "invariant": (RewriteFamily("invariant", "abstract", "Abstract rewrite family: invariant reductions.", priority=40, fixed_point_policy="single_pass", diagnostics=True, mode_group="canonicalization", modes=("full",)), _abstract_invariant),
-    "all": (RewriteFamily("all", "abstract", "Abstract rewrite family: full staged simplification.", priority=90, fixed_point_policy="single_pass", diagnostics=True, mode_group="canonicalization", modes=("full",)), _abstract_all),
+    "linearity": (
+        RewriteFamily(
+            "linearity",
+            "abstract",
+            "Abstract rewrite family: linearity.",
+            priority=10,
+            fixed_point_policy="single_pass",
+            diagnostics=True,
+        ),
+        _abstract_linearity,
+    ),
+    "metric_delta": (
+        RewriteFamily(
+            "metric_delta",
+            "abstract",
+            "Abstract rewrite family: metric/delta reductions.",
+            priority=20,
+            fixed_point_policy="fixed_point",
+            diagnostics=True,
+            mode_group="canonicalization",
+            modes=("fast", "full"),
+        ),
+        _abstract_metric,
+    ),
+    "multiterm": (
+        RewriteFamily(
+            "multiterm",
+            "abstract",
+            "Abstract rewrite family: multi-term identities.",
+            priority=30,
+            fixed_point_policy="single_pass",
+            diagnostics=True,
+            mode_group="canonicalization",
+            modes=("full",),
+        ),
+        _abstract_multiterm,
+    ),
+    "invariant": (
+        RewriteFamily(
+            "invariant",
+            "abstract",
+            "Abstract rewrite family: invariant reductions.",
+            priority=40,
+            fixed_point_policy="single_pass",
+            diagnostics=True,
+            mode_group="canonicalization",
+            modes=("full",),
+        ),
+        _abstract_invariant,
+    ),
+    "all": (
+        RewriteFamily(
+            "all",
+            "abstract",
+            "Abstract rewrite family: full staged simplification.",
+            priority=90,
+            fixed_point_policy="single_pass",
+            diagnostics=True,
+            mode_group="canonicalization",
+            modes=("full",),
+        ),
+        _abstract_all,
+    ),
 }
 
 _INDEXED_FAMILIES: dict[str, tuple[RewriteFamily, Callable[..., Any]]] = {
-    "normalize": (RewriteFamily("normalize", "indexed", "Indexed rewrite family: normalization.", priority=10, fixed_point_policy="single_pass", diagnostics=True, mode_group="indexed_reduce", modes=("fast", "full")), _indexed_normalize),
-    "canonicalize": (RewriteFamily("canonicalize", "indexed", "Indexed rewrite family: canonicalization.", priority=20, fixed_point_policy="fixed_point", diagnostics=True, mode_group="indexed_reduce", modes=("full",)), _indexed_canonicalize),
-    "all": (RewriteFamily("all", "indexed", "Indexed rewrite family: full canonicalization.", priority=90, fixed_point_policy="single_pass", diagnostics=True, mode_group="indexed_reduce", modes=("full",)), _indexed_all),
+    "normalize": (
+        RewriteFamily(
+            "normalize",
+            "indexed",
+            "Indexed rewrite family: normalization.",
+            priority=10,
+            fixed_point_policy="single_pass",
+            diagnostics=True,
+            mode_group="indexed_reduce",
+            modes=("fast", "full"),
+        ),
+        _indexed_normalize,
+    ),
+    "canonicalize": (
+        RewriteFamily(
+            "canonicalize",
+            "indexed",
+            "Indexed rewrite family: canonicalization.",
+            priority=20,
+            fixed_point_policy="fixed_point",
+            diagnostics=True,
+            mode_group="indexed_reduce",
+            modes=("full",),
+        ),
+        _indexed_canonicalize,
+    ),
+    "all": (
+        RewriteFamily(
+            "all",
+            "indexed",
+            "Indexed rewrite family: full canonicalization.",
+            priority=90,
+            fixed_point_policy="single_pass",
+            diagnostics=True,
+            mode_group="indexed_reduce",
+            modes=("full",),
+        ),
+        _indexed_all,
+    ),
 }
 
 
@@ -149,8 +241,9 @@ def _resolve_registry(layer: str):
     return registry
 
 
-
-def _resolve_selected_families(chosen: Sequence[str], metas: Sequence[tuple[RewriteFamily, Callable[..., Any]]], *, explicit: bool) -> tuple[list[tuple[RewriteFamily, Callable[..., Any]]], tuple[tuple[str, str], ...]]:
+def _resolve_selected_families(
+    chosen: Sequence[str], metas: Sequence[tuple[RewriteFamily, Callable[..., Any]]], *, explicit: bool
+) -> tuple[list[tuple[RewriteFamily, Callable[..., Any]]], tuple[tuple[str, str], ...]]:
     grouped: dict[tuple[str | None, str], list[tuple[int, RewriteFamily, Callable[..., Any]]]] = {}
     for position, (meta, fn) in enumerate(metas):
         key = (meta.mode_group, meta.mode_group or meta.name)
@@ -174,7 +267,9 @@ def _resolve_selected_families(chosen: Sequence[str], metas: Sequence[tuple[Rewr
     return selected, tuple(resolutions)
 
 
-def _apply_family(meta: RewriteFamily, fn: Callable[..., Any], current: Any, *, max_iterations: int, kwargs: Mapping[str, Any]) -> tuple[Any, int]:
+def _apply_family(
+    meta: RewriteFamily, fn: Callable[..., Any], current: Any, *, max_iterations: int, kwargs: Mapping[str, Any]
+) -> tuple[Any, int]:
     iters = 0
     if meta.fixed_point_policy == "fixed_point":
         previous = current
@@ -187,7 +282,17 @@ def _apply_family(meta: RewriteFamily, fn: Callable[..., Any], current: Any, *, 
         return previous, iters
     return fn(current, **kwargs), 1
 
-def apply_rewrite_families(expr: Any, families: Sequence[str] | None = None, *, layer: str = "abstract", mode: str | None = None, with_diagnostics: bool = False, max_iterations: int = 8, **kwargs) -> Any:
+
+def apply_rewrite_families(
+    expr: Any,
+    families: Sequence[str] | None = None,
+    *,
+    layer: str = "abstract",
+    mode: str | None = None,
+    with_diagnostics: bool = False,
+    max_iterations: int = 8,
+    **kwargs,
+) -> Any:
     registry = _resolve_registry(layer)
     chosen = tuple(registry) if families is None else tuple(families)
     metas = []
@@ -212,7 +317,14 @@ def apply_rewrite_families(expr: Any, families: Sequence[str] | None = None, *, 
         if current != before:
             changed.append(meta.name)
     if with_diagnostics:
-        return current, RewriteDiagnostics(layer=layer, requested_families=tuple(chosen), applied_families=tuple(applied), changed_families=tuple(changed), iterations=iterations, mutually_exclusive_resolutions=resolutions)
+        return current, RewriteDiagnostics(
+            layer=layer,
+            requested_families=tuple(chosen),
+            applied_families=tuple(applied),
+            changed_families=tuple(changed),
+            iterations=iterations,
+            exclusive_resolutions=resolutions,
+        )
     return current
 
 
@@ -233,19 +345,77 @@ def indexed_reduce(expr: Any, families: Sequence[str] | None = None, **kwargs) -
 
 
 _DEFAULT_POLICIES: dict[tuple[str, str | None], RewritePolicy] = {
-    ("abstract", None): RewritePolicy("abstract_default", "abstract", ("linearity", "metric_delta", "multiterm", "invariant"), mode="full", diagnostics=True),
-    ("abstract", "tensor_contract"): RewritePolicy("abstract_contract", "abstract", ("metric_delta", "multiterm"), mode="full", operator="tensor_contract", diagnostics=True),
-    ("indexed", None): RewritePolicy("indexed_default", "indexed", ("normalize", "canonicalize"), mode="full", diagnostics=True),
-    ("indexed", "tensor_contract"): RewritePolicy("indexed_contract", "indexed", ("normalize", "canonicalize"), mode="full", operator="tensor_contract", diagnostics=True),
+    ("abstract", None): RewritePolicy(
+        "abstract_default",
+        "abstract",
+        ("linearity", "metric_delta", "multiterm", "invariant"),
+        mode="full",
+        diagnostics=True,
+    ),
+    ("abstract", "tensor_contract"): RewritePolicy(
+        "abstract_contract",
+        "abstract",
+        ("metric_delta", "multiterm"),
+        mode="full",
+        operator="tensor_contract",
+        diagnostics=True,
+    ),
+    ("indexed", None): RewritePolicy(
+        "indexed_default", "indexed", ("normalize", "canonicalize"), mode="full", diagnostics=True
+    ),
+    ("indexed", "tensor_contract"): RewritePolicy(
+        "indexed_contract",
+        "indexed",
+        ("normalize", "canonicalize"),
+        mode="full",
+        operator="tensor_contract",
+        diagnostics=True,
+    ),
 }
 
 
-def rewrite_context(*, layer: str, operator: str | None = None, mode: str | None = None, assumptions: Any | None = None, metadata: Mapping[str, Any] | None = None) -> RewriteContext:
-    return RewriteContext(layer=layer, operator=operator, mode=mode, assumptions=assumptions, metadata={} if metadata is None else dict(metadata))
+def rewrite_context(
+    *,
+    layer: str,
+    operator: str | None = None,
+    mode: str | None = None,
+    assumptions: Any | None = None,
+    metadata: Mapping[str, Any] | None = None,
+) -> RewriteContext:
+    return RewriteContext(
+        layer=layer,
+        operator=operator,
+        mode=mode,
+        assumptions=assumptions,
+        metadata={} if metadata is None else dict(metadata),
+    )
 
 
-def rewrite_policy(name: str, *, layer: str, families: Sequence[str], mode: str | None = None, operator: str | None = None, fixed_point_limit: int = 8, diagnostics: bool = False, exclusivity_mode: str = "resolve", family_overrides: Mapping[str, Mapping[str, Any]] | None = None, parent_policies: Sequence[str] = ()) -> RewritePolicy:
-    return RewritePolicy(name=name, layer=layer, families=tuple(families), mode=mode, operator=operator, fixed_point_limit=int(fixed_point_limit), diagnostics=bool(diagnostics), exclusivity_mode=exclusivity_mode, family_overrides={} if family_overrides is None else {k: dict(v) for k, v in family_overrides.items()}, parent_policies=tuple(parent_policies))
+def rewrite_policy(
+    name: str,
+    *,
+    layer: str,
+    families: Sequence[str],
+    mode: str | None = None,
+    operator: str | None = None,
+    fixed_point_limit: int = 8,
+    diagnostics: bool = False,
+    exclusivity_mode: str = "resolve",
+    family_overrides: Mapping[str, Mapping[str, Any]] | None = None,
+    parent_policies: Sequence[str] = (),
+) -> RewritePolicy:
+    return RewritePolicy(
+        name=name,
+        layer=layer,
+        families=tuple(families),
+        mode=mode,
+        operator=operator,
+        fixed_point_limit=int(fixed_point_limit),
+        diagnostics=bool(diagnostics),
+        exclusivity_mode=exclusivity_mode,
+        family_overrides={} if family_overrides is None else {k: dict(v) for k, v in family_overrides.items()},
+        parent_policies=tuple(parent_policies),
+    )
 
 
 def list_rewrite_policies(layer: str | None = None, *, operator: str | None = None) -> tuple[RewritePolicy, ...]:
@@ -265,12 +435,27 @@ def select_rewrite_policy(*, layer: str, operator: str | None = None, mode: str 
         raise ValueError(f"No rewrite policy available for layer={layer!r}, operator={operator!r}.")
     if mode is None or policy.mode == mode:
         return policy
-    return RewritePolicy(name=policy.name, layer=policy.layer, families=policy.families, mode=mode, operator=policy.operator, fixed_point_limit=policy.fixed_point_limit, diagnostics=policy.diagnostics, exclusivity_mode=policy.exclusivity_mode, family_overrides=policy.family_overrides, parent_policies=policy.parent_policies)
+    return RewritePolicy(
+        name=policy.name,
+        layer=policy.layer,
+        families=policy.families,
+        mode=mode,
+        operator=policy.operator,
+        fixed_point_limit=policy.fixed_point_limit,
+        diagnostics=policy.diagnostics,
+        exclusivity_mode=policy.exclusivity_mode,
+        family_overrides=policy.family_overrides,
+        parent_policies=policy.parent_policies,
+    )
 
 
-
-
-def compose_rewrite_policies(name: str, *policies: RewritePolicy, mode: str | None = None, operator: str | None = None, family_overrides: Mapping[str, Mapping[str, Any]] | None = None) -> RewritePolicy:
+def compose_rewrite_policies(
+    name: str,
+    *policies: RewritePolicy,
+    mode: str | None = None,
+    operator: str | None = None,
+    family_overrides: Mapping[str, Mapping[str, Any]] | None = None,
+) -> RewritePolicy:
     if not policies:
         raise ValueError("At least one policy is required for composition.")
     layer = policies[0].layer
@@ -305,7 +490,15 @@ def compose_rewrite_policies(name: str, *policies: RewritePolicy, mode: str | No
     )
 
 
-def override_rewrite_policy_families(policy: RewritePolicy, *, append: Sequence[str] = (), remove: Sequence[str] = (), replace: Sequence[str] | None = None, family_overrides: Mapping[str, Mapping[str, Any]] | None = None, name: str | None = None) -> RewritePolicy:
+def override_rewrite_policy_families(
+    policy: RewritePolicy,
+    *,
+    append: Sequence[str] = (),
+    remove: Sequence[str] = (),
+    replace: Sequence[str] | None = None,
+    family_overrides: Mapping[str, Mapping[str, Any]] | None = None,
+    name: str | None = None,
+) -> RewritePolicy:
     if replace is not None:
         families = list(replace)
     else:
@@ -317,11 +510,26 @@ def override_rewrite_policy_families(policy: RewritePolicy, *, append: Sequence[
     if family_overrides is not None:
         for fam, override in family_overrides.items():
             merged.setdefault(fam, {}).update(dict(override))
-    return RewritePolicy(name=policy.name if name is None else name, layer=policy.layer, families=tuple(families), mode=policy.mode, operator=policy.operator, fixed_point_limit=policy.fixed_point_limit, diagnostics=policy.diagnostics, exclusivity_mode=policy.exclusivity_mode, family_overrides=merged, parent_policies=policy.parent_policies or (policy.name,))
+    return RewritePolicy(
+        name=policy.name if name is None else name,
+        layer=policy.layer,
+        families=tuple(families),
+        mode=policy.mode,
+        operator=policy.operator,
+        fixed_point_limit=policy.fixed_point_limit,
+        diagnostics=policy.diagnostics,
+        exclusivity_mode=policy.exclusivity_mode,
+        family_overrides=merged,
+        parent_policies=policy.parent_policies or (policy.name,),
+    )
 
 
-def execute_rewrite_policy(expr: Any, policy: RewritePolicy, *, context: RewriteContext | None = None, with_trace: bool = False, **kwargs) -> Any:
-    ctx = rewrite_context(layer=policy.layer, operator=policy.operator, mode=policy.mode) if context is None else context
+def execute_rewrite_policy(
+    expr: Any, policy: RewritePolicy, *, context: RewriteContext | None = None, with_trace: bool = False, **kwargs
+) -> Any:
+    ctx = (
+        rewrite_context(layer=policy.layer, operator=policy.operator, mode=policy.mode) if context is None else context
+    )
     base_kwargs = dict(kwargs)
     current = expr
     steps = []
@@ -347,21 +555,54 @@ def execute_rewrite_policy(expr: Any, policy: RewritePolicy, *, context: Rewrite
         applied.extend(fam_diags.applied_families)
         changed.extend(fam_diags.changed_families)
         iterations.update(fam_diags.iterations)
-        resolutions.extend(fam_diags.mutually_exclusive_resolutions)
-        steps.append(RewriteExecutionStep(family=family, before=before, after=current, changed=current != before, iterations=fam_diags.iterations.get(family, 1)))
-    diags = RewriteDiagnostics(layer=policy.layer, requested_families=tuple(requested), applied_families=tuple(applied), changed_families=tuple(changed), iterations=iterations, mutually_exclusive_resolutions=tuple(resolutions))
+        resolutions.extend(fam_diags.exclusive_resolutions)
+        steps.append(
+            RewriteExecutionStep(
+                family=family,
+                before=before,
+                after=current,
+                changed=current != before,
+                iterations=fam_diags.iterations.get(family, 1),
+            )
+        )
+    diags = RewriteDiagnostics(
+        layer=policy.layer,
+        requested_families=tuple(requested),
+        applied_families=tuple(applied),
+        changed_families=tuple(changed),
+        iterations=iterations,
+        exclusive_resolutions=tuple(resolutions),
+    )
     trace = RewriteExecutionTrace(policy=policy, context=ctx, final=current, steps=tuple(steps), diagnostics=diags)
     return (current, trace) if (policy.diagnostics or with_trace) else current
 
 
-def apply_registered_rewrite_pipeline(expr: Any, *, layer: str, operator: str | None = None, mode: str | None = None, **kwargs) -> Any:
+def apply_registered_rewrite_pipeline(
+    expr: Any, *, layer: str, operator: str | None = None, mode: str | None = None, **kwargs
+) -> Any:
     policy = select_rewrite_policy(layer=layer, operator=operator, mode=mode)
     return execute_rewrite_policy(expr, policy, **kwargs)
 
 
 __all__ = [
-    "RewriteFamily", "RewriteContext", "RewritePolicy", "RewriteExecutionStep", "RewriteExecutionTrace", "RewriteDiagnostics",
-    "list_rewrite_families", "apply_rewrite_families", "abstract_expand", "indexed_expand", "abstract_reduce", "indexed_reduce",
-    "rewrite_context", "rewrite_policy", "list_rewrite_policies", "select_rewrite_policy", "compose_rewrite_policies", "override_rewrite_policy_families",
-    "execute_rewrite_policy", "apply_registered_rewrite_pipeline",
+    "RewriteFamily",
+    "RewriteContext",
+    "RewritePolicy",
+    "RewriteExecutionStep",
+    "RewriteExecutionTrace",
+    "RewriteDiagnostics",
+    "list_rewrite_families",
+    "apply_rewrite_families",
+    "abstract_expand",
+    "indexed_expand",
+    "abstract_reduce",
+    "indexed_reduce",
+    "rewrite_context",
+    "rewrite_policy",
+    "list_rewrite_policies",
+    "select_rewrite_policy",
+    "compose_rewrite_policies",
+    "override_rewrite_policy_families",
+    "execute_rewrite_policy",
+    "apply_registered_rewrite_pipeline",
 ]

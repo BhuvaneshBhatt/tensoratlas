@@ -1,13 +1,15 @@
 """Symbolic array tensor operations analogous to common CAS tensor primitives."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from itertools import product
 from typing import Any, Mapping, Sequence
 
-from .manifolds import TensorKernelError
 from tensoratlas.errors import ContractionError, TensorShapeError
 from tensoratlas.validation import ValidationReport, invalid_report, valid_report
+
+from .manifolds import TensorKernelError
 from .symbolic_utils import build_nested as _build_nested
 from .symbolic_utils import cancel_safely as _simplify
 from .symbolic_utils import get_nested as _get_nested
@@ -17,10 +19,7 @@ from .symbolic_utils import nested_shape as _nested_shape
 Scalar = Any
 Index = tuple[int, ...]
 
-_CONTRACT_PAIR_MESSAGE = (
-    "tensor_contract expected a pair like (1, 2) or a sequence of pairs "
-    "like ((0, 2), (1, 3))."
-)
+_CONTRACT_PAIR_MESSAGE = "tensor_contract expected a pair like (1, 2) or a sequence of pairs like ((0, 2), (1, 3))."
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,10 +60,13 @@ class TensorArray:
     def to_sympy_array(self):
         """Return components as a SymPy ``Array``."""
         import sympy as sp
+
         return sp.Array(self.components)
 
     @classmethod
-    def from_sympy_array(cls, array: Any, *, variance: Sequence[str | None] | None = None, properties: Mapping[str, Any] | None = None) -> "TensorArray":
+    def from_sympy_array(
+        cls, array: Any, *, variance: Sequence[str | None] | None = None, properties: Mapping[str, Any] | None = None
+    ) -> "TensorArray":
         """Build a :class:`TensorArray` from a SymPy array-like object."""
         try:
             components = array.tolist()
@@ -74,7 +76,12 @@ class TensorArray:
 
     def summary(self) -> dict[str, Any]:
         """Return rank, shape, variance, and metadata for notebook display."""
-        return {"rank": self.rank, "shape": self.dimensions, "variance": self.variance, "properties": dict(self.properties)}
+        return {
+            "rank": self.rank,
+            "shape": self.dimensions,
+            "variance": self.variance,
+            "properties": dict(self.properties),
+        }
 
     def validation_report(self) -> ValidationReport:
         """Return structured validation diagnostics without raising."""
@@ -111,7 +118,13 @@ class TensorArray:
             raise TensorShapeError("Component key length must match tensor rank.")
         return _get_nested(self.components, key)
 
-    def with_components(self, components: Any, *, variance: Sequence[str | None] | None = None, properties: Mapping[str, Any] | None = None) -> "TensorArray":
+    def with_components(
+        self,
+        components: Any,
+        *,
+        variance: Sequence[str | None] | None = None,
+        properties: Mapping[str, Any] | None = None,
+    ) -> "TensorArray":
         return TensorArray(
             components,
             tuple(self.variance if variance is None else variance),
@@ -119,7 +132,12 @@ class TensorArray:
         )
 
 
-def as_tensor_array(value: TensorArray | Any, *, variance: Sequence[str | None] | None = None, properties: Mapping[str, Any] | None = None) -> TensorArray:
+def as_tensor_array(
+    value: TensorArray | Any,
+    *,
+    variance: Sequence[str | None] | None = None,
+    properties: Mapping[str, Any] | None = None,
+) -> TensorArray:
     if isinstance(value, TensorArray):
         return value
     return TensorArray(value, tuple(variance or ()), dict(properties or {}))
@@ -148,7 +166,7 @@ def tensor_product(*tensors: TensorArray | Any) -> TensorArray:
         offset = 0
         value = 1
         for arr in arrays:
-            part = key[offset: offset + arr.rank]
+            part = key[offset : offset + arr.rank]
             value *= arr.component(part)
             offset += arr.rank
         return _simplify(value)
@@ -225,7 +243,9 @@ def tensor_contract(tensor: TensorArray | Any, pairs: Sequence[tuple[int, int]] 
         if a in used or b in used:
             raise ContractionError("An axis can occur in at most one contraction pair.")
         if arr.dimensions[a] != arr.dimensions[b]:
-            raise ContractionError(f"Contracted axes {(a, b)} must have equal dimensions, got {arr.dimensions[a]} and {arr.dimensions[b]}.")
+            raise ContractionError(
+                f"Contracted axes {(a, b)} must have equal dimensions, got {arr.dimensions[a]} and {arr.dimensions[b]}."
+            )
         used.update({a, b})
     free_axes = tuple(i for i in range(rank) if i not in used)
     free_shape = tuple(arr.dimensions[i] for i in free_axes)
@@ -251,4 +271,6 @@ def tensor_contract(tensor: TensorArray | Any, pairs: Sequence[tuple[int, int]] 
 def tensor_map_components(function, tensor: TensorArray | Any) -> TensorArray:
     """Map a scalar function over all tensor components, preserving metadata."""
     arr = as_tensor_array(tensor)
-    return TensorArray(_build_nested(arr.dimensions, lambda key: function(arr.component(key))), arr.variance, arr.properties)
+    return TensorArray(
+        _build_nested(arr.dimensions, lambda key: function(arr.component(key))), arr.variance, arr.properties
+    )

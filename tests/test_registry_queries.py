@@ -1,14 +1,14 @@
-
 import sympy as sp
 
 from tensoratlas import (
     coordinate_chart,
     coordinate_map,
-    list_charts_with_orthogonal_metric,
-    list_charts_with_symbolic_inverse_available,
-    list_charts_with_property,
     list_chart_family_properties,
+    list_charts_with_orthogonal_metric,
+    list_charts_with_property,
+    list_charts_with_symbolic_inverse_available,
 )
+
 
 def test_registry_queries():
     orth = set(list_charts_with_orthogonal_metric())
@@ -22,6 +22,7 @@ def test_registry_queries():
     with_domains = set(list_charts_with_property("coordinate_domains"))
     assert ("Euclidean", "Cartesian", 3) in with_domains
     assert ("Euclidean", "Toroidal", 3) in with_domains
+
 
 def test_chart_family_properties_and_defaults():
     props = set(list_chart_family_properties("Euclidean", "Cartesian"))
@@ -40,6 +41,7 @@ def test_chart_family_properties_and_defaults():
     assert data["metric_tensor"].shape == (3, 3)
     assert len(data["scale_factors"]) == 3
     assert data["orthogonal_metric"] is True
+
 
 def test_branch_aware_inverse_simplification_present():
     cart3 = coordinate_chart("Euclidean", "Cartesian", 3)

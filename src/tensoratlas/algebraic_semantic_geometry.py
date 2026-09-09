@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -6,9 +5,17 @@ from typing import Any, Iterable, Mapping, Sequence
 
 import sympy as sp
 
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
 from .exterior_geometry import ExteriorFormNF, canonicalize_exterior_form, exterior_derivative_nf
 from .geometry_components import ComponentTensorField, component_geometry_report
-from .semantic_core import compile_semantic_node, normalize_semantic_node, materialize_semantic_node, semantic_execute, semantic_node_fingerprint
+from .semantic_core import (
+    compile_semantic_node,
+    materialize_semantic_node,
+    normalize_semantic_node,
+    semantic_execute,
+    semantic_node_fingerprint,
+)
 
 
 @dataclass(frozen=True)
@@ -119,10 +126,14 @@ def _safe_term_key(term: Any) -> tuple[Any, ...]:
             pattern.append((getattr(idx, "variance", ""), remap[nm]))
         return ("IndexedTensor", name, variance, tuple(pattern), md)
     if cls == "IndexedTensorExpr":
-        return ("IndexedTensorExpr", getattr(term, "op", None), tuple(_safe_term_key(a) for a in getattr(term, "args", ())))
+        return (
+            "IndexedTensorExpr",
+            getattr(term, "op", None),
+            tuple(_safe_term_key(a) for a in getattr(term, "args", ())),
+        )
     try:
         return ("sympy", sp.srepr(sp.sympify(term)))
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return ("repr", repr(term))
 
 
@@ -168,7 +179,9 @@ def _coefficient_consolidate(weighted_terms: list[tuple[sp.Expr, Any]]) -> list[
     return out
 
 
-def _apply_bianchi_family_reduction(weighted_terms: list[tuple[sp.Expr, Any]]) -> tuple[list[tuple[sp.Expr, Any]], bool]:
+def _apply_bianchi_family_reduction(
+    weighted_terms: list[tuple[sp.Expr, Any]],
+) -> tuple[list[tuple[sp.Expr, Any]], bool]:
     if len(weighted_terms) != 3:
         return weighted_terms, False
     basis = [_bianchi_basis_key(t) for _, t in weighted_terms]
@@ -264,11 +277,15 @@ def unified_semantic_subsystem_execute(obj: Any, *, subsystem: str = "generic") 
     )
 
 
-def unified_semantic_subsystem_execute_many(objs: Iterable[Any], *, subsystem: str = "generic") -> tuple[UnifiedSemanticExecutionReport, ...]:
+def unified_semantic_subsystem_execute_many(
+    objs: Iterable[Any], *, subsystem: str = "generic"
+) -> tuple[UnifiedSemanticExecutionReport, ...]:
     return tuple(unified_semantic_subsystem_execute(o, subsystem=subsystem) for o in objs)
 
 
-def component_tensor_change_basis_higher_rank(field: ComponentTensorField, transform_matrix: Any) -> ComponentTensorField:
+def component_tensor_change_basis_higher_rank(
+    field: ComponentTensorField, transform_matrix: Any
+) -> ComponentTensorField:
     mat = sp.Matrix(transform_matrix)
     arr = field.components
     rank = len(field.variance_spec)
@@ -277,6 +294,7 @@ def component_tensor_change_basis_higher_rank(field: ComponentTensorField, trans
         return field
     out = sp.MutableDenseNDimArray.zeros(*([dim] * rank))
     from itertools import product
+
     for out_idx in product(range(dim), repeat=rank):
         total = sp.Integer(0)
         for in_idx in product(range(dim), repeat=rank):
@@ -302,7 +320,7 @@ def component_tensor_cross_chart_transform(field: ComponentTensorField, mapping)
     Jinv = None
     try:
         Jinv = sp.simplify(J.inv())
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         Jinv = None
     transformed = component_tensor_change_basis_higher_rank(field, J)
     return CrossChartComponentReport(
@@ -352,14 +370,20 @@ def full_frame_metric_hodge(form: ExteriorFormNF, context: FullFrameHodgeContext
         # more complete non-diagonal weighting via principal minor in inverse metric
         weight = _minor_det(ginv, I, I) * sp.sqrt(sp.Abs(detg))
         coeffs[J] = sp.simplify(coeffs.get(J, 0) + context.orientation_sign * sign * weight * coeff)
-    return canonicalize_exterior_form(ExteriorFormNF(context.dimension, coeffs, basis_labels=labels, metadata=dict(form.metadata)))
+    return canonicalize_exterior_form(
+        ExteriorFormNF(context.dimension, coeffs, basis_labels=labels, metadata=dict(form.metadata))
+    )
 
 
-def full_frame_metric_codifferential(form: ExteriorFormNF, context: FullFrameHodgeContext, *, coordinates: tuple[Any, ...] | None = None) -> ExteriorFormNF:
+def full_frame_metric_codifferential(
+    form: ExteriorFormNF, context: FullFrameHodgeContext, *, coordinates: tuple[Any, ...] | None = None
+) -> ExteriorFormNF:
     coords = coordinates or tuple(sp.Symbol(f"x{i}") for i in range(context.dimension))
     star1 = full_frame_metric_hodge(form, context)
     d_star = exterior_derivative_nf(star1, coords)
     star2 = full_frame_metric_hodge(d_star, context)
     sign = (-1) ** (context.dimension * form.degree + context.dimension + 1)
     coeffs = {k: sp.simplify(sign * v) for k, v in star2.terms.items()}
-    return canonicalize_exterior_form(ExteriorFormNF(context.dimension, coeffs, basis_labels=star2.basis_labels, metadata=dict(form.metadata)))
+    return canonicalize_exterior_form(
+        ExteriorFormNF(context.dimension, coeffs, basis_labels=star2.basis_labels, metadata=dict(form.metadata))
+    )

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -6,7 +5,9 @@ from typing import Any, Mapping
 
 import sympy as sp
 
-from .semantic_ir import TensorExpr, compile_tensor_expr, normalize_tensor_expr, materialize_tensor_expr
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
+from .semantic_ir import TensorExpr, compile_tensor_expr, materialize_tensor_expr, normalize_tensor_expr
 
 
 @dataclass(frozen=True)
@@ -37,7 +38,9 @@ def ir_raise_lower(child: TensorExpr, *, mode: str, metadata: Mapping[str, Any] 
     return TensorExpr(kind="raise_lower", children=(child,), metadata=md)
 
 
-def ir_derivative(child: TensorExpr, *, operator: str = "covariant", metadata: Mapping[str, Any] | None = None) -> TensorExpr:
+def ir_derivative(
+    child: TensorExpr, *, operator: str = "covariant", metadata: Mapping[str, Any] | None = None
+) -> TensorExpr:
     md = dict(metadata or {})
     md["operator"] = operator
     return TensorExpr(kind="derivative", children=(child,), metadata=md)
@@ -54,7 +57,14 @@ def _ir_key(node: TensorExpr) -> tuple[Any, ...]:
 
 def _normalize_ir_deep(node: TensorExpr) -> TensorExpr:
     children = tuple(_normalize_ir_deep(ch) for ch in node.children)
-    if node.kind in {"indexed_expr:add", "indexed_expr:tensor_product", "indexed_expr:mul", "scalar:add", "scalar:mul", "contraction"}:
+    if node.kind in {
+        "indexed_expr:add",
+        "indexed_expr:tensor_product",
+        "indexed_expr:mul",
+        "scalar:add",
+        "scalar:mul",
+        "contraction",
+    }:
         children = tuple(sorted(children, key=_ir_key))
     return TensorExpr(kind=node.kind, payload=node.payload, children=children, metadata=dict(node.metadata))
 
@@ -107,8 +117,7 @@ def _rewrite_derivative_distribution(node: TensorExpr) -> tuple[TensorExpr, bool
     if child.kind not in {"scalar:add", "indexed_expr:add"}:
         return node, False
     new_children = tuple(
-        TensorExpr(kind="derivative", children=(c,), metadata=dict(node.metadata))
-        for c in child.children
+        TensorExpr(kind="derivative", children=(c,), metadata=dict(node.metadata)) for c in child.children
     )
     return TensorExpr(kind=child.kind, children=new_children, metadata=dict(child.metadata)), True
 
@@ -160,7 +169,9 @@ def _rewrite_ir_recursive(node: TensorExpr) -> tuple[TensorExpr, tuple[str, ...]
         new_ch, applied = _rewrite_ir_recursive(ch)
         rewritten_children.append(new_ch)
         applied_all.extend(applied)
-    node = TensorExpr(kind=node.kind, payload=node.payload, children=tuple(rewritten_children), metadata=dict(node.metadata))
+    node = TensorExpr(
+        kind=node.kind, payload=node.payload, children=tuple(rewritten_children), metadata=dict(node.metadata)
+    )
     node = _normalize_ir_deep(node)
 
     changed = True
@@ -191,18 +202,30 @@ def rewrite_tensor_expr(node: TensorExpr) -> tuple[TensorExpr, tuple[str, ...]]:
 
 def materialize_ir_native(node: TensorExpr) -> Any:
     if node.kind == "contraction":
-        return {"op": "contraction", "children": tuple(materialize_ir_native(ch) for ch in node.children), "metadata": dict(node.metadata)}
+        return {
+            "op": "contraction",
+            "children": tuple(materialize_ir_native(ch) for ch in node.children),
+            "metadata": dict(node.metadata),
+        }
     if node.kind == "raise_lower":
-        return {"op": "raise_lower", "mode": node.metadata.get("mode"), "child": materialize_ir_native(node.children[0])}
+        return {
+            "op": "raise_lower",
+            "mode": node.metadata.get("mode"),
+            "child": materialize_ir_native(node.children[0]),
+        }
     if node.kind == "derivative":
-        return {"op": "derivative", "operator": node.metadata.get("operator"), "child": materialize_ir_native(node.children[0])}
+        return {
+            "op": "derivative",
+            "operator": node.metadata.get("operator"),
+            "child": materialize_ir_native(node.children[0]),
+        }
     if node.kind == "scalar:symbol":
         return sp.Symbol(str(node.payload))
     if node.kind.startswith("scalar:") and node.kind not in {"scalar:add", "scalar:mul", "scalar:symbol"}:
         if node.payload is not None:
             try:
                 return sp.sympify(node.payload)
-            except Exception:
+            except SYMBOLIC_FALLBACK_ERRORS:
                 return {"kind": node.kind, "payload": node.payload}
     if node.kind == "scalar:add":
         mats = [materialize_ir_native(ch) for ch in node.children]
@@ -216,8 +239,13 @@ def materialize_ir_native(node: TensorExpr) -> Any:
         return {"op": "mul", "children": tuple(mats)}
     try:
         return materialize_tensor_expr(node)
-    except Exception:
-        return {"kind": node.kind, "payload": node.payload, "children": tuple(materialize_ir_native(ch) for ch in node.children), "metadata": dict(node.metadata)}
+    except SYMBOLIC_FALLBACK_ERRORS:
+        return {
+            "kind": node.kind,
+            "payload": node.payload,
+            "children": tuple(materialize_ir_native(ch) for ch in node.children),
+            "metadata": dict(node.metadata),
+        }
 
 
 def execute_ir_native_rewriting(obj: Any) -> IRNativeRewriteReport:

@@ -2,10 +2,10 @@ import pytest
 import sympy as sp
 
 import tensoratlas
-from tensoratlas.geometric_algebra import GeometricAlgebra, rotate, project_vector_onto_vector
+from tensoratlas.core.symbolic_arrays import tensor_contract, tensor_product
+from tensoratlas.geometric_algebra import GeometricAlgebra, project_vector_onto_vector, rotate
 from tensoratlas.relativity import CurvatureComputer, two_sphere_metric
 from tensoratlas.validation import ValidationReport
-from tensoratlas.core.symbolic_arrays import tensor_contract, tensor_product
 
 
 def test_examples_are_not_root_exports():

@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from .tensorform_types import TensorSpace
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
 from .basis import IndexBundle
+from .tensorform_types import TensorSpace
 
 
 def _safe_name(obj: Any) -> str | None:
@@ -11,7 +13,7 @@ def _safe_name(obj: Any) -> str | None:
     if name is None:
         try:
             return str(obj)
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             return None
     return name
 
@@ -29,7 +31,12 @@ def bundle_key(bundle: Any) -> tuple[Any, ...]:
     if isinstance(bundle, TensorSpace):
         return ("TensorSpace", bundle.name, bundle.dimension, bundle_parent_key(bundle))
     if isinstance(bundle, IndexBundle):
-        return ("IndexBundle", getattr(bundle, "name", None), getattr(bundle, "dimension", None), bundle_parent_key(bundle))
+        return (
+            "IndexBundle",
+            getattr(bundle, "name", None),
+            getattr(bundle, "dimension", None),
+            bundle_parent_key(bundle),
+        )
     return (type(bundle).__name__, _safe_name(bundle), getattr(bundle, "dimension", None), bundle_parent_key(bundle))
 
 

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -9,8 +8,8 @@ import sympy as sp
 from .conflict_priority_geometry_engine import (
     DEFAULT_EXTENDED_PRIORITY_RULES,
     PriorityRewriteRule,
-    ordered_conflict_rules,
     conflict_aware_priority_reduce,
+    ordered_conflict_rules,
 )
 from .critical_pair_rewrite_engine import analyze_critical_pairs
 
@@ -73,7 +72,9 @@ def family_clustered_rules(rules: Sequence[PriorityRewriteRule] | None = None) -
     return tuple(sorted(rules, key=lambda r: (family_order.get(r.family, 99), -r.priority, r.normal_order_key, r.name)))
 
 
-def strategy_rule_order(strategy: str, rules: Sequence[PriorityRewriteRule] | None = None) -> tuple[PriorityRewriteRule, ...]:
+def strategy_rule_order(
+    strategy: str, rules: Sequence[PriorityRewriteRule] | None = None
+) -> tuple[PriorityRewriteRule, ...]:
     if strategy == "priority_forward":
         return ordered_conflict_rules(rules or DEFAULT_EXTENDED_PRIORITY_RULES)
     if strategy == "priority_reverse":

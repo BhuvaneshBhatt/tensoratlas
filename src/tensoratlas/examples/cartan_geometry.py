@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from tensoratlas.tensor_valued_forms import cartan_first_equation, cartan_second_equation, connection_form, solder_form
+from tensoratlas.realizations.forms_cartan import (
+    cartan_first_equation,
+    cartan_second_equation,
+    connection_form,
+    solder_form,
+)
 
 
 def cartan_structure_workflow() -> dict[str, object]:

@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOK = ROOT / "notebooks" / "tensoratlas_demo.ipynb"
 
@@ -50,9 +49,7 @@ def test_demo_notebook_is_merged_tutorial_with_workflows():
     markdown_text = "\n".join(
         "".join(cell.get("source", "")) for cell in data["cells"] if cell["cell_type"] == "markdown"
     )
-    code_text = "\n".join(
-        "".join(cell.get("source", "")) for cell in data["cells"] if cell["cell_type"] == "code"
-    )
+    code_text = "\n".join("".join(cell.get("source", "")) for cell in data["cells"] if cell["cell_type"] == "code")
 
     for phrase in REQUIRED_MARKDOWN_PHRASES:
         assert phrase in markdown_text

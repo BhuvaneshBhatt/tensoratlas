@@ -73,7 +73,7 @@ def test_einstein_hilbert_variation_has_bulk_and_boundary():
     assert report.action_density.metadata["action"] == "einstein_hilbert"
     assert report.boundary_terms[0].reason == "einstein_hilbert_boundary_term"
     assert report.euler_lagrange.metadata["variation_result"] == "einstein_hilbert_bulk"
-    assert report.after_integration_by_parts.kind == "add"
+    assert report.after_ibp.kind == "add"
 
 
 def test_f_of_r_and_curvature_squared_examples_are_tensor_expr():

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Any, Mapping, Sequence
 
-from .semantic_ir import TensorExpr, ir_node, canonical_ir_key
+from .semantic_ir import TensorExpr, canonical_ir_key, ir_node
 
 
 class DeclarationError(ValueError):
@@ -195,7 +195,12 @@ class TensorSymmetryDeclaration:
     slots: tuple[int, ...]
 
     def to_ir(self) -> TensorExpr:
-        return ir_node("declaration:tensor_symmetry", payload=self.kind, slots=self.slots, provenance={"origin": "declaration_registry"})
+        return ir_node(
+            "declaration:tensor_symmetry",
+            payload=self.kind,
+            slots=self.slots,
+            provenance={"origin": "declaration_registry"},
+        )
 
 
 @dataclass(frozen=True)
@@ -445,7 +450,9 @@ class DeclarationRegistry:
     metrics: Mapping[str, MetricDeclaration] = field(default_factory=dict)
     connections: Mapping[str, ConnectionDeclaration] = field(default_factory=dict)
     commutation_rules: Mapping[str, CovariantDerivativeCommutationRule] = field(default_factory=dict)
-    curvature_policies: Mapping[str, CurvatureConventionPolicy] = field(default_factory=lambda: {"default": CurvatureConventionPolicy()})
+    curvature_policies: Mapping[str, CurvatureConventionPolicy] = field(
+        default_factory=lambda: {"default": CurvatureConventionPolicy()}
+    )
     dependencies: tuple[TensorDependency, ...] = ()
 
     def _replace_map(self, field_name: str, name: str, value: Any) -> "DeclarationRegistry":
@@ -455,28 +462,76 @@ class DeclarationRegistry:
         existing[name] = value
         return replace(self, **{field_name: existing})
 
-    def declare_manifold(self, name: str, dimension: int, *, signature: Sequence[int] | None = None, orientation: str | None = None, assumptions: Sequence[str] = ()) -> "DeclarationRegistry":
-        return self._replace_map("manifolds", name, ManifoldDeclaration(name, dimension, tuple(signature) if signature is not None else None, orientation, tuple(assumptions)))
+    def declare_manifold(
+        self,
+        name: str,
+        dimension: int,
+        *,
+        signature: Sequence[int] | None = None,
+        orientation: str | None = None,
+        assumptions: Sequence[str] = (),
+    ) -> "DeclarationRegistry":
+        return self._replace_map(
+            "manifolds",
+            name,
+            ManifoldDeclaration(
+                name, dimension, tuple(signature) if signature is not None else None, orientation, tuple(assumptions)
+            ),
+        )
 
-    def declare_chart(self, name: str, manifold: str, coordinates: Sequence[Any], *, domain: str | None = None, transition_maps: Sequence[str] = ()) -> "DeclarationRegistry":
+    def declare_chart(
+        self,
+        name: str,
+        manifold: str,
+        coordinates: Sequence[Any],
+        *,
+        domain: str | None = None,
+        transition_maps: Sequence[str] = (),
+    ) -> "DeclarationRegistry":
         self.require_manifold(manifold)
         if len(tuple(coordinates)) != self.manifolds[manifold].dimension:
             raise DeclarationError("Chart coordinate count must match manifold dimension.")
-        return self._replace_map("charts", name, ChartDeclaration(name, manifold, tuple(coordinates), domain, tuple(transition_maps)))
+        return self._replace_map(
+            "charts", name, ChartDeclaration(name, manifold, tuple(coordinates), domain, tuple(transition_maps))
+        )
 
-    def declare_bundle(self, name: str, manifold: str, rank: int | None = None, *, kind: str = "vector", dual_of: str | None = None, metric: str | None = None, structure_group: str | None = None) -> "DeclarationRegistry":
+    def declare_bundle(
+        self,
+        name: str,
+        manifold: str,
+        rank: int | None = None,
+        *,
+        kind: str = "vector",
+        dual_of: str | None = None,
+        metric: str | None = None,
+        structure_group: str | None = None,
+    ) -> "DeclarationRegistry":
         self.require_manifold(manifold)
         actual_rank = self.manifolds[manifold].dimension if rank is None else rank
-        return self._replace_map("bundles", name, BundleDeclaration(name, manifold, actual_rank, kind, dual_of, metric, structure_group))
+        return self._replace_map(
+            "bundles", name, BundleDeclaration(name, manifold, actual_rank, kind, dual_of, metric, structure_group)
+        )
 
-    def declare_index_family(self, name: str, bundle: str, symbols: Sequence[str], *, variance: str | IndexVariance | None = None, dummy_prefix: str | None = None) -> "DeclarationRegistry":
+    def declare_index_family(
+        self,
+        name: str,
+        bundle: str,
+        symbols: Sequence[str],
+        *,
+        variance: str | IndexVariance | None = None,
+        dummy_prefix: str | None = None,
+    ) -> "DeclarationRegistry":
         self.require_bundle(bundle)
-        return self._replace_map("index_families", name, IndexFamilyDeclaration(name, bundle, tuple(symbols), variance, dummy_prefix))
+        return self._replace_map(
+            "index_families", name, IndexFamilyDeclaration(name, bundle, tuple(symbols), variance, dummy_prefix)
+        )
 
     def declare_dummy_pool(self, name: str, family: str, *, prefix: str | None = None) -> "DeclarationRegistry":
         self.require_index_family(family)
         fam = self.index_families[family]
-        return self._replace_map("dummy_pools", name, DummyIndexPool(name, family, prefix or fam.dummy_prefix or fam.name))
+        return self._replace_map(
+            "dummy_pools", name, DummyIndexPool(name, family, prefix or fam.dummy_prefix or fam.name)
+        )
 
     def allocate_dummy_indices(self, pool: str, count: int = 1) -> tuple["DeclarationRegistry", tuple[str, ...]]:
         try:
@@ -488,18 +543,55 @@ class DeclarationRegistry:
         pools[pool] = new_pool
         return replace(self, dummy_pools=pools), allocated
 
-    def declare_tensor(self, name: str, bundle_slots: Sequence[str], variance: Sequence[str | IndexVariance], *, symmetries: Sequence[TensorSymmetryDeclaration | tuple[str, Sequence[int]]] = (), density_weight: int | float = 0, dependencies: Sequence[str] = (), role: str = "tensor") -> "DeclarationRegistry":
+    def declare_tensor(
+        self,
+        name: str,
+        bundle_slots: Sequence[str],
+        variance: Sequence[str | IndexVariance],
+        *,
+        symmetries: Sequence[TensorSymmetryDeclaration | tuple[str, Sequence[int]]] = (),
+        density_weight: int | float = 0,
+        dependencies: Sequence[str] = (),
+        role: str = "tensor",
+    ) -> "DeclarationRegistry":
         for bundle in bundle_slots:
             self.require_bundle(bundle)
-        parsed_sym = tuple(s if isinstance(s, TensorSymmetryDeclaration) else TensorSymmetryDeclaration(str(s[0]), tuple(s[1])) for s in symmetries)
+        parsed_sym = tuple(
+            s if isinstance(s, TensorSymmetryDeclaration) else TensorSymmetryDeclaration(str(s[0]), tuple(s[1]))
+            for s in symmetries
+        )
         dep_objs = tuple(TensorDependency(name, (dep,)) for dep in dependencies)
-        registry = self._replace_map("tensors", name, TensorDeclaration(name, tuple(bundle_slots), tuple(variance), parsed_sym, density_weight, tuple(dependencies), role))
+        registry = self._replace_map(
+            "tensors",
+            name,
+            TensorDeclaration(
+                name, tuple(bundle_slots), tuple(variance), parsed_sym, density_weight, tuple(dependencies), role
+            ),
+        )
         return replace(registry, dependencies=registry.dependencies + dep_objs)
 
-    def declare_metric(self, name: str, manifold: str, bundle: str, *, signature: Sequence[int] | None = None, inverse_name: str | None = None, determinant_name: str | None = None, density_weight: int | float = 0) -> "DeclarationRegistry":
+    def declare_metric(
+        self,
+        name: str,
+        manifold: str,
+        bundle: str,
+        *,
+        signature: Sequence[int] | None = None,
+        inverse_name: str | None = None,
+        determinant_name: str | None = None,
+        density_weight: int | float = 0,
+    ) -> "DeclarationRegistry":
         self.require_manifold(manifold)
         self.require_bundle(bundle)
-        metric = MetricDeclaration(name, manifold, bundle, tuple(signature) if signature is not None else self.manifolds[manifold].signature, inverse_name, determinant_name, density_weight)
+        metric = MetricDeclaration(
+            name,
+            manifold,
+            bundle,
+            tuple(signature) if signature is not None else self.manifolds[manifold].signature,
+            inverse_name,
+            determinant_name,
+            density_weight,
+        )
         tensors = dict(self.tensors)
         tensors[name] = metric.to_tensor_declaration()
         bundles = dict(self.bundles)
@@ -509,7 +601,18 @@ class DeclarationRegistry:
     def declare_curvature_policy(self, policy: CurvatureConventionPolicy) -> "DeclarationRegistry":
         return self._replace_map("curvature_policies", policy.name, policy)
 
-    def declare_connection(self, name: str, bundle: str, *, manifold: str | None = None, metric: str | None = None, torsion_free: bool = False, metric_compatible: bool = False, curvature_policy: str = "default", coefficients: str | None = None) -> "DeclarationRegistry":
+    def declare_connection(
+        self,
+        name: str,
+        bundle: str,
+        *,
+        manifold: str | None = None,
+        metric: str | None = None,
+        torsion_free: bool = False,
+        metric_compatible: bool = False,
+        curvature_policy: str = "default",
+        coefficients: str | None = None,
+    ) -> "DeclarationRegistry":
         self.require_bundle(bundle)
         if curvature_policy not in self.curvature_policies:
             raise DeclarationError(f"Unknown curvature convention policy {curvature_policy!r}.")
@@ -521,10 +624,22 @@ class DeclarationRegistry:
         nonmetricity = None
         if metric is not None:
             nonmetricity = NonmetricityDeclaration(f"Q[{name},{metric}]", name, metric, vanishes=metric_compatible)
-        conn = ConnectionDeclaration(name, bundle, actual_manifold, metric, torsion, nonmetricity, curvature_policy, coefficients)
+        conn = ConnectionDeclaration(
+            name, bundle, actual_manifold, metric, torsion, nonmetricity, curvature_policy, coefficients
+        )
         return self._replace_map("connections", name, conn)
 
-    def declare_commutation_rule(self, name: str, connection: str, *, applies_to: str | None = None, curvature: str = "Riemann", torsion_term: bool | None = None, nonmetricity_term: bool | None = None, sign: int | None = None) -> "DeclarationRegistry":
+    def declare_commutation_rule(
+        self,
+        name: str,
+        connection: str,
+        *,
+        applies_to: str | None = None,
+        curvature: str = "Riemann",
+        torsion_term: bool | None = None,
+        nonmetricity_term: bool | None = None,
+        sign: int | None = None,
+    ) -> "DeclarationRegistry":
         self.require_connection(connection)
         conn = self.connections[connection]
         policy = self.curvature_policies[conn.curvature_policy]
@@ -539,7 +654,9 @@ class DeclarationRegistry:
         )
         return self._replace_map("commutation_rules", name, rule)
 
-    def declare_dependency(self, tensor: str, depends_on: Sequence[str], *, kind: str = "functional") -> "DeclarationRegistry":
+    def declare_dependency(
+        self, tensor: str, depends_on: Sequence[str], *, kind: str = "functional"
+    ) -> "DeclarationRegistry":
         if tensor not in self.tensors and tensor not in self.metrics:
             raise DeclarationError(f"Unknown tensor {tensor!r} in dependency declaration.")
         return replace(self, dependencies=self.dependencies + (TensorDependency(tensor, tuple(depends_on), kind),))
@@ -627,7 +744,9 @@ class DeclarationRegistry:
         ):
             children.extend(value.to_ir() for _, value in sorted(collection.items()))
         children.extend(dep.to_ir() for dep in self.dependencies)
-        return ir_node("declaration:registry", *children, payload="registry", provenance={"origin": "declaration_registry"})
+        return ir_node(
+            "declaration:registry", *children, payload="registry", provenance={"origin": "declaration_registry"}
+        )
 
     def snapshot(self) -> DeclarationSnapshot:
         return DeclarationSnapshot(
@@ -649,7 +768,9 @@ def declaration_registry() -> DeclarationRegistry:
     return DeclarationRegistry()
 
 
-def standard_riemannian_registry(name: str = "M", dimension: int = 4, *, signature: Sequence[int] | None = None) -> DeclarationRegistry:
+def standard_riemannian_registry(
+    name: str = "M", dimension: int = 4, *, signature: Sequence[int] | None = None
+) -> DeclarationRegistry:
     """Create a minimal Riemannian/Lorentzian declaration environment."""
     reg = declaration_registry().declare_manifold(name, dimension, signature=signature)
     reg = reg.declare_bundle("TM", name).declare_bundle("T*M", name, kind="covector", dual_of="TM")

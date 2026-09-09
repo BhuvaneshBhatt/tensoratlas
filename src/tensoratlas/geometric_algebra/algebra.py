@@ -30,7 +30,7 @@ def canonical_exterior_blade(indices: Iterable[int]) -> tuple[int, Blade]:
 class GeometricAlgebra:
     """Symbolic geometric algebra over an orthogonal basis.
 
-    Non-diagonal bilinear forms are intentionally rejected until the package has
+    Non-diagonal bilinear forms are rejected until the package has
     a complete Clifford product for arbitrary symmetric forms.  This prevents
     the implementation from silently returning exterior-algebra results for a
     genuinely Clifford-algebra computation.
@@ -70,7 +70,7 @@ class GeometricAlgebra:
                     if entry != 0 and sp.simplify(entry) != 0:
                         raise UnsupportedGeometryError(
                             "GeometricAlgebra currently supports diagonal/orthogonal metrics only; "
-                            "non-diagonal bilinear forms are intentionally rejected."
+                            "non-diagonal bilinear forms are rejected."
                         )
             return tuple(sp.sympify(metric[i, i]) for i in range(dimension))
         values = tuple(sp.sympify(value) for value in metric)

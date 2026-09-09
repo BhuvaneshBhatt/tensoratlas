@@ -13,6 +13,7 @@ TensorAtlas is organized around explicit symbolic workflows and convention-aware
 - [Tensor-valued forms, relativity, and geometric algebra](tensor_valued_forms_relativity_geometric_algebra.md)
 - [Tensor algebra and indices](tensor_algebra_and_indices.md)
 - [Tensor symmetries and canonicalization](tensor_symmetries_and_canonicalization.md)
+- [Algebraic tensor geometry](algebraic_tensor_geometry.md)
 - [Exterior geometry](exterior_geometry.md)
 - [Applications](applications.md)
 - [Benchmarks](benchmarks.md)

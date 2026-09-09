@@ -5,23 +5,25 @@ from typing import Any, Iterable, Mapping, Sequence
 
 import sympy as sp
 
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
 from .abstract_tensor import (
+    classify_differential_invariants,
     invariant_basis_catalog,
     reduce_to_invariant_basis,
-    classify_differential_invariants,
 )
 from .basis import (
     TensorBasis,
+    chart_to_frame_matrix,
+    curvature_two_forms,
     frame_basis,
+    frame_connection_coefficients,
     frame_metric,
     frame_structure_coefficients,
-    frame_connection_coefficients,
-    curvature_two_forms,
-    torsion_two_forms,
     frame_to_chart_matrix,
-    chart_to_frame_matrix,
+    torsion_two_forms,
 )
-from .charts import CoordinateChart
+from .realizations.coordinate_charts import CoordinateChart
 
 
 @dataclass(frozen=True)
@@ -31,7 +33,7 @@ class VariationResult:
     coordinates: tuple[sp.Symbol, ...]
     euler_lagrange: sp.Expr
     jet_orders: tuple[tuple[sp.Symbol, ...], ...] = tuple()
-    integration_by_parts_steps: tuple[str, ...] = tuple()
+    ibp_steps: tuple[str, ...] = tuple()
     provenance: Mapping[str, Any] = field(default_factory=dict)
 
 
@@ -108,7 +110,9 @@ def variational_derivative(lagrangian: object, field: sp.Expr, coordinates: Sequ
     return sp.simplify(sp.expand(total))
 
 
-def integration_by_parts_reduce_scalar(expr: object, field: sp.Expr, coordinates: Sequence[sp.Symbol] | None = None) -> tuple[sp.Expr, tuple[str, ...]]:
+def integration_by_parts_reduce_scalar(
+    expr: object, field: sp.Expr, coordinates: Sequence[sp.Symbol] | None = None
+) -> tuple[sp.Expr, tuple[str, ...]]:
     expanded = sp.expand(_as_expr(expr))
     terms = []
     steps: list[str] = []
@@ -119,7 +123,7 @@ def integration_by_parts_reduce_scalar(expr: object, field: sp.Expr, coordinates
         replaced = False
         for i, fac in enumerate(factors):
             if isinstance(fac, sp.Derivative) and fac.expr == field:
-                other = sp.Mul(*factors[:i], *factors[i+1:]) if len(factors) > 1 else sp.Integer(1)
+                other = sp.Mul(*factors[:i], *factors[i + 1 :]) if len(factors) > 1 else sp.Integer(1)
                 if coords and not set(fac.variables).issubset(set(coords)):
                     continue
                 moved = (-1) ** len(fac.variables) * field * total_derivative(other, fac.variables)
@@ -143,7 +147,7 @@ def variational_problem(lagrangian: object, field: sp.Expr, coordinates: Sequenc
         coordinates=coords,
         euler_lagrange=euler,
         jet_orders=_field_jet_specs(L, field),
-        integration_by_parts_steps=ibp_steps,
+        ibp_steps=ibp_steps,
         provenance={
             "ibp_reduced_lagrangian": ibp_reduced,
             "jet_order_count": len(_field_jet_specs(L, field)),
@@ -159,7 +163,7 @@ def perturbation_expand(
     parameter: sp.Symbol | None = None,
     order: int = 1,
 ) -> PerturbationExpansionResult:
-    parameter = sp.Symbol('eps') if parameter is None else parameter
+    parameter = sp.Symbol("eps") if parameter is None else parameter
     current = _as_expr(expr)
     substitutions = []
     for key, bg in background_map.items():
@@ -172,7 +176,7 @@ def perturbation_expand(
     expanded = sp.expand(current)
     try:
         expanded = sp.series(expanded, parameter, 0, order + 1).removeO()
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         expanded = sp.expand(expanded)
         expanded = sp.Poly(expanded, parameter).truncate(order + 1).as_expr() if expanded != 0 else expanded
     expanded = sp.expand(expanded)
@@ -204,8 +208,10 @@ def classify_operator_basis(
     for expr in items:
         catalog = invariant_basis_catalog(expr, dimension=dimension)
         bucket_keys.update(catalog.by_order_and_derivative.keys())
-        reduced, report = reduce_to_invariant_basis(expr, catalog, dimension=dimension, integration_by_parts=integration_by_parts, with_report=True)
-        reduced_exprs.append(reduced.expr if hasattr(reduced, 'expr') else reduced)
+        reduced, report = reduce_to_invariant_basis(
+            expr, catalog, dimension=dimension, integration_by_parts=integration_by_parts, with_report=True
+        )
+        reduced_exprs.append(reduced.expr if hasattr(reduced, "expr") else reduced)
         term_desc = classify_differential_invariants(expr, dimension=dimension)
         sigs = tuple(d.signature for d in term_desc)
         term_signatures.append(sigs)
@@ -227,18 +233,22 @@ def classify_operator_basis(
     )
 
 
-def component_frame_workflow(chart: CoordinateChart, frame: TensorBasis, coords: Sequence[sp.Symbol] | None = None) -> ComponentFrameWorkflowReport:
+def component_frame_workflow(
+    chart: CoordinateChart, frame: TensorBasis, coords: Sequence[sp.Symbol] | None = None
+) -> ComponentFrameWorkflowReport:
     if frame.chart != chart:
         raise ValueError("Frame must be attached to the supplied chart.")
     actual_coords = tuple(coords or chart.symbols())
     working_frame = frame
-    if frame.metadata.get('transform_to_chart') is None:
-        working_frame = frame_basis(frame.name, chart, lambda c: sp.eye(chart.dimension), orthonormal=frame.kind.startswith('orthonormal'))
+    if frame.metadata.get("transform_to_chart") is None:
+        working_frame = frame_basis(
+            frame.name, chart, lambda c: sp.eye(chart.dimension), orthonormal=frame.kind.startswith("orthonormal")
+        )
     return ComponentFrameWorkflowReport(
         chart_name=chart.chart_name,
         coordinates=actual_coords,
         frame_name=working_frame.name,
-        orthonormal=working_frame.kind.startswith('orthonormal'),
+        orthonormal=working_frame.kind.startswith("orthonormal"),
         chart_metric=chart.metric(actual_coords),
         frame_to_chart=frame_to_chart_matrix(working_frame, actual_coords),
         chart_to_frame=chart_to_frame_matrix(working_frame, actual_coords),
@@ -256,15 +266,15 @@ def component_frame_workflow(chart: CoordinateChart, frame: TensorBasis, coords:
 
 
 __all__ = [
-    'VariationResult',
-    'PerturbationExpansionResult',
-    'OperatorBasisClassification',
-    'ComponentFrameWorkflowReport',
-    'total_derivative',
-    'variational_derivative',
-    'integration_by_parts_reduce_scalar',
-    'variational_problem',
-    'perturbation_expand',
-    'classify_operator_basis',
-    'component_frame_workflow',
+    "VariationResult",
+    "PerturbationExpansionResult",
+    "OperatorBasisClassification",
+    "ComponentFrameWorkflowReport",
+    "total_derivative",
+    "variational_derivative",
+    "integration_by_parts_reduce_scalar",
+    "variational_problem",
+    "perturbation_expand",
+    "classify_operator_basis",
+    "component_frame_workflow",
 ]

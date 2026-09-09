@@ -38,7 +38,7 @@ def hodge_star(form: TensorField) -> TensorField:
     out_shape = (dim,) * out_rank
     out = tnf_build_array(out_shape, lambda out_idx: _hodge_star_entry(form, metric_inv, sqrtg, rank, dim, out_idx))
     assumptions = form.chart.assumptions(coords)
-    return TensorField(form.chart, _apply_assumptions_array(out, assumptions), 'l' * out_rank)
+    return TensorField(form.chart, _apply_assumptions_array(out, assumptions), "l" * out_rank)
 
 
 def _hodge_star_entry(form: TensorField, metric_inv, sqrtg, rank: int, dim: int, out_idx):

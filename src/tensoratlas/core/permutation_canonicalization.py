@@ -8,11 +8,12 @@ engines use stabilizer-chain algorithms; this module provides the same semantic
 contract for ordinary package-sized expressions while remaining simple and
 backend-independent.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 from fractions import Fraction
-from itertools import product, permutations
+from itertools import permutations, product
 
 from .indices import AbstractIndex
 from .manifolds import TensorKernelError

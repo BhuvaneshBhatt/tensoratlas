@@ -1,10 +1,11 @@
 """Derivative and curvature algebra for the semantic tensor kernel.
 
-This module is intentionally lightweight and backend-independent.  It models
+This module is lightweight and backend-independent.  It models
 covariant derivative operators as structural tensor operations: linearity,
 Leibniz expansion, metric compatibility, and the curvature/torsion commutator
 on vectors and covectors.  Coordinate component expansion is a separate layer.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -146,9 +147,13 @@ class DerivativeOperator:
             variance=("down",),
             commutative=False,
         )
-        return TensorExpr((TensorTerm(term.coefficient, (TensorFactor(product_head, (derivative_index,)),) + term.factors),)).canonicalized()
+        return TensorExpr(
+            (TensorTerm(term.coefficient, (TensorFactor(product_head, (derivative_index,)),) + term.factors),)
+        ).canonicalized()
 
-    def commutator_on_factor(self, factor: TensorFactor, left_index: AbstractIndex, right_index: AbstractIndex) -> TensorExpr:
+    def commutator_on_factor(
+        self, factor: TensorFactor, left_index: AbstractIndex, right_index: AbstractIndex
+    ) -> TensorExpr:
         """Return ``[D_left, D_right]`` acting on a vector or covector factor.
 
         The current commutator helper supports rank-one vector/covector factors
@@ -217,7 +222,9 @@ def partial_derivative(name: str, index_type: IndexType) -> DerivativeOperator:
     return DerivativeOperator(name, index_type, kind="partial", metric_compatible=False)
 
 
-def commutator(operator: DerivativeOperator, factor: TensorFactor, left_index: AbstractIndex, right_index: AbstractIndex) -> TensorExpr:
+def commutator(
+    operator: DerivativeOperator, factor: TensorFactor, left_index: AbstractIndex, right_index: AbstractIndex
+) -> TensorExpr:
     """Convenience wrapper for a covariant-derivative commutator."""
     return operator.commutator_on_factor(factor, left_index, right_index)
 

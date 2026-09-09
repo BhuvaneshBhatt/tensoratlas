@@ -1,4 +1,5 @@
 """Tensor-head declarations for the semantic tensor kernel."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -84,7 +85,6 @@ class TensorHead:
     def delta(cls, name: str, index_type: IndexType) -> "TensorHead":
         return cls(name, (index_type, index_type), role="delta")
 
-
     @classmethod
     def curvature(cls, name: str, index_type: IndexType) -> "TensorHead":
         """Mixed Riemann curvature head R^a{}_{bcd}."""
@@ -106,13 +106,14 @@ class TensorHead:
         )
 
     @classmethod
-    def riemann(cls, name: str, index_type: IndexType, *, variance: tuple[str | None, ...] | None = None) -> "TensorHead":
+    def riemann(
+        cls, name: str, index_type: IndexType, *, variance: tuple[str | None, ...] | None = None
+    ) -> "TensorHead":
         return cls(name, (index_type,) * 4, symmetry="riemann", variance=variance)
 
     @classmethod
     def weyl(cls, name: str, index_type: IndexType, *, variance: tuple[str | None, ...] | None = None) -> "TensorHead":
         return cls(name, (index_type,) * 4, symmetry="weyl", variance=variance)
-
 
     @classmethod
     def ricci(cls, name: str, index_type: IndexType) -> "TensorHead":
@@ -135,14 +136,20 @@ class TensorHead:
         return cls.scalar(name)
 
     @classmethod
-    def epsilon(cls, name: str, index_type: IndexType, *, rank: int | None = None, variance: str = "down") -> "TensorHead":
+    def epsilon(
+        cls, name: str, index_type: IndexType, *, rank: int | None = None, variance: str = "down"
+    ) -> "TensorHead":
         """Fully antisymmetric Levi-Civita tensor/symbol head."""
         use_rank = rank if rank is not None else index_type.dimension
         if not isinstance(use_rank, int):
-            raise TensorKernelError("Epsilon rank must be an integer or be inferred from an integer-dimensional index type.")
+            raise TensorKernelError(
+                "Epsilon rank must be an integer or be inferred from an integer-dimensional index type."
+            )
         if variance not in {"up", "down"}:
             raise TensorKernelError("Epsilon variance must be 'up' or 'down'.")
-        return cls(name, (index_type,) * use_rank, symmetry="antisymmetric", variance=(variance,) * use_rank, role="epsilon")
+        return cls(
+            name, (index_type,) * use_rank, symmetry="antisymmetric", variance=(variance,) * use_rank, role="epsilon"
+        )
 
     @classmethod
     def generalized_delta(cls, name: str, index_type: IndexType, order: int) -> "TensorHead":

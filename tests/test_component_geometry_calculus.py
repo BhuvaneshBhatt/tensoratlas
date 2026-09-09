@@ -26,7 +26,9 @@ def test_component_tensor_uses_head_symmetry_for_storage_and_lookup():
     assert metric.component(1, 0) == 2
     assert (1, 0) not in metric.components
 
-    form_head = TensorHead("F", (basis.index_type, basis.index_type), symmetry="antisymmetric", variance=("down", "down"))
+    form_head = TensorHead(
+        "F", (basis.index_type, basis.index_type), symmetry="antisymmetric", variance=("down", "down")
+    )
     form = ComponentTensor(form_head, basis, {(1, 0): 3}, variance=("down", "down"))
     assert form.component(0, 1) == -3
     assert form.component(1, 0) == 3

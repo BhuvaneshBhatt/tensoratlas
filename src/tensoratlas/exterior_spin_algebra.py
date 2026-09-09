@@ -1,30 +1,32 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
-import json
 from typing import Any, Iterable, Mapping, Sequence
 
 import sympy as sp
 
-from .charts import CoordinateChart
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
+from .basis import TensorBasis, TensorFrame
+from .fields import TensorField
 from .geometry_foundations import (
-    ManifoldDef,
     BundleDef,
     ChartDef,
-    MetricDef,
     ConnectionDef,
-    FrameDef,
     DifferentialOperatorDef,
-    manifold,
+    FrameDef,
+    ManifoldDef,
+    MetricDef,
     chart_definition,
-    tangent_bundle,
     cotangent_bundle,
+    manifold,
+    tangent_bundle,
 )
-from .tensor_indices import DifferentialForm
+from .realizations.coordinate_charts import CoordinateChart
 from .tensor_core import TensorObject
-from .fields import TensorField
-from .basis import TensorBasis, TensorFrame
+from .tensor_indices import DifferentialForm
 
 
 @dataclass(frozen=True)
@@ -84,7 +86,15 @@ class GeometryArchive:
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
-def spin_structure(manifold_obj: ManifoldDef, signature: tuple[int, int, int], *, name: str | None = None, oriented: bool = True, time_oriented: bool = False, metadata: Mapping[str, Any] | None = None) -> SpinStructureDef:
+def spin_structure(
+    manifold_obj: ManifoldDef,
+    signature: tuple[int, int, int],
+    *,
+    name: str | None = None,
+    oriented: bool = True,
+    time_oriented: bool = False,
+    metadata: Mapping[str, Any] | None = None,
+) -> SpinStructureDef:
     return SpinStructureDef(
         name=name or f"Spin({manifold_obj.name})",
         manifold=manifold_obj,
@@ -95,7 +105,14 @@ def spin_structure(manifold_obj: ManifoldDef, signature: tuple[int, int, int], *
     )
 
 
-def spinor_bundle(manifold_obj: ManifoldDef, signature: tuple[int, int, int], *, name: str = "S", chirality: str | None = None, metadata: Mapping[str, Any] | None = None) -> SpinorBundleDef:
+def spinor_bundle(
+    manifold_obj: ManifoldDef,
+    signature: tuple[int, int, int],
+    *,
+    name: str = "S",
+    chirality: str | None = None,
+    metadata: Mapping[str, Any] | None = None,
+) -> SpinorBundleDef:
     spin = spin_structure(manifold_obj, signature, metadata=metadata)
     complex_dimension = 2 ** (manifold_obj.dimension // 2)
     return SpinorBundleDef(
@@ -108,7 +125,15 @@ def spinor_bundle(manifold_obj: ManifoldDef, signature: tuple[int, int, int], *,
     )
 
 
-def clifford_algebra(dimension: int, signature: tuple[int, int, int], *, name: str = "Cl", generator_prefix: str = "gamma", basis_labels: Sequence[str] | None = None, metadata: Mapping[str, Any] | None = None) -> CliffordAlgebraDef:
+def clifford_algebra(
+    dimension: int,
+    signature: tuple[int, int, int],
+    *,
+    name: str = "Cl",
+    generator_prefix: str = "gamma",
+    basis_labels: Sequence[str] | None = None,
+    metadata: Mapping[str, Any] | None = None,
+) -> CliffordAlgebraDef:
     return CliffordAlgebraDef(
         name=name,
         dimension=dimension,
@@ -132,7 +157,9 @@ def gamma_anticommutator(left: sp.Symbol, right: sp.Symbol, clifford: CliffordAl
     return sp.Integer(2) * clifford.eta(index[left], index[right])
 
 
-def _reduce_generator_product(factors: Sequence[sp.Expr], gens: tuple[sp.Symbol, ...], clifford: CliffordAlgebraDef) -> sp.Expr:
+def _reduce_generator_product(
+    factors: Sequence[sp.Expr], gens: tuple[sp.Symbol, ...], clifford: CliffordAlgebraDef
+) -> sp.Expr:
     index = {g: i for i, g in enumerate(gens)}
     sign = sp.Integer(1)
     scalar = sp.Integer(1)
@@ -149,7 +176,7 @@ def _reduce_generator_product(factors: Sequence[sp.Expr], gens: tuple[sp.Symbol,
                 ib = index[b]
                 if ia == ib:
                     scalar *= clifford.eta(ia, ib)
-                    del current[i:i + 2]
+                    del current[i : i + 2]
                     changed = True
                     continue
                 if ia > ib:
@@ -212,6 +239,7 @@ def de_rham_complex_report(obj: TensorObject | TensorField | DifferentialForm) -
 
 # JSON import/export helpers
 
+
 def _jsonify_expr(expr: Any) -> Any:
     if expr is None:
         return None
@@ -226,7 +254,7 @@ def _dejsonify_expr(expr: Any) -> Any:
     if isinstance(expr, str):
         try:
             return sp.sympify(expr)
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             return expr
     return expr
 
@@ -240,7 +268,9 @@ def _serialize_chart(chart: CoordinateChart) -> dict[str, Any]:
         "chart_name": chart.chart_name,
         "dimension": chart.dimension,
         "coordinate_names": list(chart.coordinate_names),
-        "metric_entries": None if metric is None else [[_jsonify_expr(metric[i, j]) for j in range(metric.cols)] for i in range(metric.rows)],
+        "metric_entries": None
+        if metric is None
+        else [[_jsonify_expr(metric[i, j]) for j in range(metric.cols)] for i in range(metric.rows)],
         "metadata": dict(chart.metadata),
     }
 
@@ -267,7 +297,13 @@ def geometry_to_data(obj: Any) -> dict[str, Any]:
     if isinstance(obj, CoordinateChart):
         return _serialize_chart(obj)
     if isinstance(obj, ManifoldDef):
-        return {"type": "ManifoldDef", "name": obj.name, "dimension": obj.dimension, "charts": [geometry_to_data(chart) for chart in obj.charts], "metadata": dict(obj.metadata)}
+        return {
+            "type": "ManifoldDef",
+            "name": obj.name,
+            "dimension": obj.dimension,
+            "charts": [geometry_to_data(chart) for chart in obj.charts],
+            "metadata": dict(obj.metadata),
+        }
     if isinstance(obj, BundleDef):
         return {
             "type": "BundleDef",
@@ -280,7 +316,13 @@ def geometry_to_data(obj: Any) -> dict[str, Any]:
             "metadata": dict(obj.metadata),
         }
     if isinstance(obj, ChartDef):
-        return {"type": "ChartDef", "name": obj.name, "manifold": geometry_to_data(obj.manifold), "chart": geometry_to_data(obj.chart), "metadata": dict(obj.metadata)}
+        return {
+            "type": "ChartDef",
+            "name": obj.name,
+            "manifold": geometry_to_data(obj.manifold),
+            "chart": geometry_to_data(obj.chart),
+            "metadata": dict(obj.metadata),
+        }
     if isinstance(obj, MetricDef):
         return {
             "type": "MetricDef",
@@ -312,11 +354,13 @@ def geometry_to_data(obj: Any) -> dict[str, Any]:
         }
     if isinstance(obj, TensorBasis):
         from .exterior_geometry import serialize_basis
+
         payload = serialize_basis(obj)
         payload["chart"] = None if obj.chart is None else geometry_to_data(obj.chart)
         return payload
     if isinstance(obj, TensorFrame):
         from .exterior_geometry import serialize_frame
+
         payload = serialize_frame(obj)
         payload["chart"] = geometry_to_data(obj.chart)
         return payload
@@ -421,10 +465,12 @@ def geometry_from_data(payload: Mapping[str, Any]) -> Any:
         )
     if typ == "TensorBasis":
         from .exterior_geometry import deserialize_basis
+
         chart_obj = None if payload.get("chart") is None else geometry_from_data(payload["chart"])
         return deserialize_basis(payload, chart_obj)
     if typ == "TensorFrame":
         from .exterior_geometry import deserialize_frame
+
         chart_obj = geometry_from_data(payload["chart"])
         return deserialize_frame(payload, chart_obj)
     if typ == "DifferentialOperatorDef":
@@ -464,7 +510,9 @@ def geometry_from_data(payload: Mapping[str, Any]) -> Any:
     raise ValueError(f"Unsupported geometry data type {typ!r}")
 
 
-def export_geometry_archive(objects: Iterable[Any], destination: str | Path, *, metadata: Mapping[str, Any] | None = None) -> Path:
+def export_geometry_archive(
+    objects: Iterable[Any], destination: str | Path, *, metadata: Mapping[str, Any] | None = None
+) -> Path:
     archive = {
         "version": "geometry-archive-v1",
         "metadata": dict(metadata or {}),
@@ -478,7 +526,9 @@ def export_geometry_archive(objects: Iterable[Any], destination: str | Path, *, 
 def import_geometry_archive(source: str | Path) -> GeometryArchive:
     payload = json.loads(Path(source).read_text(encoding="utf-8"))
     objects = tuple(geometry_from_data(item) for item in payload.get("objects", []))
-    return GeometryArchive(version=payload.get("version", "unknown"), objects=objects, metadata=dict(payload.get("metadata", {})))
+    return GeometryArchive(
+        version=payload.get("version", "unknown"), objects=objects, metadata=dict(payload.get("metadata", {}))
+    )
 
 
 __all__ = [

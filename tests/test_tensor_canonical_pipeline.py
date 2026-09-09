@@ -1,16 +1,15 @@
-
 import sympy as sp
 
 from tensoratlas import (
-    coordinate_chart,
-    TensorObject,
+    IndexedNormalizationConfig,
     TensorIndex,
+    TensorObject,
+    coordinate_chart,
     indexed,
-    indices,
     indexed_equal,
     indexed_signature,
+    indices,
     normalize_indexed_expression,
-    IndexedNormalizationConfig,
     stronger_indexed_equal,
 )
 from tensoratlas.tensor_algebra import kronecker_delta_tensor

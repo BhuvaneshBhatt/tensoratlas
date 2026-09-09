@@ -6,18 +6,18 @@ from tensoratlas.core import (
     coordinate_map_data,
     coordinate_transform_graph,
     solve_inverse_branches,
-    standard_coordinate_system_data,
     standard_coordinate_entry,
+    standard_coordinate_system_data,
     tensor_contract,
     tensor_dimensions,
     tensor_product,
     tensor_properties,
     tensor_transpose,
     transform_covector_field,
+    transform_field,
     transform_scalar_field,
     transform_tensor_density,
     transform_vector_field,
-    transform_field,
 )
 
 
@@ -41,7 +41,15 @@ def test_transform_graph_contains_standard_edges_and_added_entries():
 
 
 def test_standard_coordinate_system_data_for_every_catalog_entry():
-    for name in ("polar", "spherical", "rindler2", "hyperbolic2", "isotropic_schwarzschild", "eddington_finkelstein_ingoing", "de_sitter_flat"):
+    for name in (
+        "polar",
+        "spherical",
+        "rindler2",
+        "hyperbolic2",
+        "isotropic_schwarzschild",
+        "eddington_finkelstein_ingoing",
+        "de_sitter_flat",
+    ):
         data = standard_coordinate_system_data(name)
         assert data["dimension"] == standard_coordinate_entry(name).dimension
         assert data["metric"].shape == (data["dimension"], data["dimension"])
@@ -99,6 +107,7 @@ def test_symbolic_array_tensor_operations():
     assert props["rank"] == 2
     assert props["variance"] == ("up", "down")
 
+
 def test_tensor_contract_accepts_single_axis_pair_tuple():
     a = ((1, 2), (3, 4))
     b = ((0, 5), (6, 7))
@@ -106,4 +115,3 @@ def test_tensor_contract_accepts_single_axis_pair_tuple():
     contracted = tensor_contract(product, (1, 2))
     assert contracted.dimensions == (2, 2)
     assert contracted.components == ((12, 19), (24, 43))
-

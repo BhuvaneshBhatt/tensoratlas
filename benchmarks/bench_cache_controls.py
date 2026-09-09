@@ -1,17 +1,17 @@
 from __future__ import annotations
 
+from benchmarks._common import print_report, run_case
 from tensoratlas import (
     IndexedNormalizationConfig,
+    TensorObject,
     cache_stats,
     clear_all_caches,
     coordinate_chart,
     indexed,
     indices,
     normalize_indexed_expression,
-    TensorObject,
 )
 from tensoratlas.tensor_algebra import kronecker_delta_tensor, metric_tensor, tensor_product
-from benchmarks._common import run_case, print_report
 
 
 def build_expr():
@@ -27,7 +27,10 @@ def main() -> None:
     clear_all_caches()
     case = run_case(
         "cache_controls",
-        lambda: [normalize_indexed_expression(expr, IndexedNormalizationConfig(normalization_mode="heuristic")) for _ in range(200)],
+        lambda: [
+            normalize_indexed_expression(expr, IndexedNormalizationConfig(normalization_mode="heuristic"))
+            for _ in range(200)
+        ],
         metadata={"cache_stats": cache_stats()},
     )
     print_report(case)

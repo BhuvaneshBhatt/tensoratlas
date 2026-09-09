@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import time
 
-from tensoratlas import TensorObject, TensorBasis, IndexedTensor, indices, normalize_indexed_expression, indexed_equal
+from tensoratlas import IndexedTensor, TensorBasis, TensorObject, indexed_equal, indices, normalize_indexed_expression
 
 
 def main() -> None:

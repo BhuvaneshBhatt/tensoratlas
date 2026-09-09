@@ -1,12 +1,12 @@
-
 import sympy as sp
 
 from tensoratlas import (
+    chart_property_names,
     coordinate_chart,
     coordinate_map,
-    chart_property_names,
     mapping_property_names,
 )
+
 
 def test_conical_and_ellipsoidal_inverse_maps_available():
     cart3 = coordinate_chart("Euclidean", "Cartesian", 3)
@@ -19,6 +19,7 @@ def test_conical_and_ellipsoidal_inverse_maps_available():
     assert con_map.inverse_exprs_func is not None
     assert ell_map.inverse_exprs_func is not None
 
+
 def test_queryable_domain_metadata_present():
     con = coordinate_chart("Euclidean", "Conical", 3)
     ell = coordinate_chart("Euclidean", "Ellipsoidal", 3)
@@ -30,6 +31,7 @@ def test_queryable_domain_metadata_present():
     assert "lam" in ell_domains and ell_domains["lam"]["kind"] == "open_interval"
     assert "coordinate_domains" in con.chart_properties()
     assert "coordinate_domains" in ell.chart_properties()
+
 
 def test_property_helpers():
     chart = coordinate_chart("Euclidean", "Bipolar", 2)

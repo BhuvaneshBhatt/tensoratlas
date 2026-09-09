@@ -1,13 +1,15 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
+
 import sympy as sp
 
-from .semantic_core import compile_semantic_node, normalize_semantic_node, semantic_node_fingerprint
-from .canonicalization_core import _tensor_name, _tensor_variance, _tensor_md, _index_objects, _index_name, _index_var
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
+from .canonicalization_core import _index_name, _index_objects, _index_var, _tensor_md, _tensor_name, _tensor_variance
 from .conflict_priority_geometry_engine import conflict_aware_priority_reduce
+from .semantic_core import compile_semantic_node, normalize_semantic_node, semantic_node_fingerprint
 
 
 @dataclass(frozen=True)
@@ -47,6 +49,7 @@ def _renumber_indices(indices) -> tuple[tuple[str, int], ...]:
 
 def _whole_tree_index_histogram(expr: Any) -> Mapping[str, int]:
     counts: dict[str, int] = {}
+
     def walk(obj: Any):
         cls = type(obj).__name__
         if cls == "IndexedTensor":
@@ -56,6 +59,7 @@ def _whole_tree_index_histogram(expr: Any) -> Mapping[str, int]:
         elif cls == "IndexedTensorExpr":
             for a in getattr(obj, "args", ()):
                 walk(a)
+
     walk(expr)
     return counts
 
@@ -86,16 +90,20 @@ def _orbit_candidates(term: Any, global_counts: Mapping[str, int]) -> tuple[tupl
     if len(idx) == 2 and md.get("antisymmetric"):
         cands.add((idx[1], idx[0]))
 
-    if len(idx) == 4 and (md.get("riemann") or md.get("bianchi") or md.get("pair_symmetric") or md.get("antisymmetric")):
+    if len(idx) == 4 and (
+        md.get("riemann") or md.get("bianchi") or md.get("pair_symmetric") or md.get("antisymmetric")
+    ):
         a, b, c, d = idx
-        cands.update({
-            (a, b, c, d),
-            (c, d, a, b),
-            (b, a, c, d),
-            (a, b, d, c),
-            (a, c, d, b),
-            (a, d, b, c),
-        })
+        cands.update(
+            {
+                (a, b, c, d),
+                (c, d, a, b),
+                (b, a, c, d),
+                (a, b, d, c),
+                (a, c, d, b),
+                (a, d, b, c),
+            }
+        )
 
     if len(idx) >= 2 and md.get("delta"):
         cands.add(tuple(reversed(idx)))
@@ -104,7 +112,9 @@ def _orbit_candidates(term: Any, global_counts: Mapping[str, int]) -> tuple[tupl
     for cand in cands:
         base = _renumber_indices(cand)
         graph_marks = tuple((i, global_counts.get(_index_name(ix), 0)) for i, ix in enumerate(cand))
-        out.append(("IndexedTensor", _tensor_name(term), _tensor_variance(term), base, graph_marks, _symmetry_flags(term)))
+        out.append(
+            ("IndexedTensor", _tensor_name(term), _tensor_variance(term), base, graph_marks, _symmetry_flags(term))
+        )
     return tuple(out)
 
 
@@ -124,7 +134,7 @@ def broader_tree_canonical_key(expr: Any, *, global_counts: Mapping[str, int] | 
         return ("IndexedTensorExpr", op, tuple(child_keys))
     try:
         return ("sympy", sp.srepr(sp.sympify(expr)))
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return ("repr", repr(expr))
 
 

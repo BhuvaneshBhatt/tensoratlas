@@ -6,8 +6,8 @@ from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
 from .public_api import (
-    __all__,
     _LAZY_EXPORTS,
+    __all__,
     chart_property_names,
     mapping_property_names,
     resolve_public_attribute,
@@ -32,6 +32,6 @@ def __dir__() -> list[str]:
     return sorted(set(globals()) | set(_LAZY_EXPORTS))
 
 
-# Matrix simplification guards are intentionally not installed at package import time.
+# Matrix simplification guards are not installed at package import time.
 # Use tensoratlas.symbolic_simplification_policy.install_matrix_simplify_guard
 # explicitly in workflows that need a guarded replacement for broad sympy.simplify calls.

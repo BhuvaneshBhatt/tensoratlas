@@ -8,7 +8,6 @@ from typing import Any, Callable, Iterable
 
 import sympy as sp
 
-
 from tensoratlas.errors import MetricError
 from tensoratlas.simplification_policy import trigonometric_rational_simplifier
 from tensoratlas.validation import ValidationReport, invalid_report, valid_report
@@ -110,45 +109,64 @@ class MetricModel:
         return index
 
     @classmethod
-    def from_matrix(cls, name: str, coordinates: Iterable[Any], metric: Iterable[Iterable[Any]] | sp.Matrix, **kwargs: Any) -> "MetricModel":
+    def from_matrix(
+        cls, name: str, coordinates: Iterable[Any], metric: Iterable[Iterable[Any]] | sp.Matrix, **kwargs: Any
+    ) -> "MetricModel":
         """Build a metric model from a SymPy matrix or nested sequence."""
         return cls(name, tuple(coordinates), sp.Matrix(metric), **kwargs)
 
     def christoffel(self, *, simplify: bool | Callable[[Any], Any] = True):
         from .curvature import christoffel_symbols
+
         return christoffel_symbols(self, simplify=simplify)
 
-    def christoffel_component(self, upper: Any, first: Any, second: Any, *, simplify: bool | Callable[[Any], Any] = True) -> Any:
+    def christoffel_component(
+        self, upper: Any, first: Any, second: Any, *, simplify: bool | Callable[[Any], Any] = True
+    ) -> Any:
         from .curvature import christoffel_component
-        return christoffel_component(self, self.coordinate_index(upper), self.coordinate_index(first), self.coordinate_index(second), simplify=simplify)
+
+        return christoffel_component(
+            self,
+            self.coordinate_index(upper),
+            self.coordinate_index(first),
+            self.coordinate_index(second),
+            simplify=simplify,
+        )
 
     def riemann(self, *, simplify: bool | Callable[[Any], Any] = True):
         from .curvature import riemann_tensor
+
         return riemann_tensor(self, simplify=simplify)
 
     def ricci(self, *, simplify: bool | Callable[[Any], Any] = True) -> sp.Matrix:
         from .curvature import ricci_tensor
+
         return ricci_tensor(self, simplify=simplify)
 
     def scalar_curvature(self, *, simplify: bool | Callable[[Any], Any] = True) -> Any:
         from .curvature import scalar_curvature
+
         return scalar_curvature(self, simplify=simplify)
 
     def einstein(self, *, simplify: bool | Callable[[Any], Any] = True) -> sp.Matrix:
         from .curvature import einstein_tensor
+
         return einstein_tensor(self, simplify=simplify)
 
     def geodesic_equation(self, coordinate: Any, **kwargs: Any):
         from .geodesics import geodesic_equation
+
         return geodesic_equation(self, self.coordinate_index(coordinate), **kwargs)
 
     def geodesic_equations(self, **kwargs: Any):
         from .geodesics import geodesic_equations
+
         return geodesic_equations(self, **kwargs)
 
     def curvature(self, *, simplify: bool | Callable[[Any], Any] = True):
         """Return a cached selected-component curvature computer."""
         from .curvature import CurvatureComputer
+
         return CurvatureComputer(self, simplify=simplify)
 
 

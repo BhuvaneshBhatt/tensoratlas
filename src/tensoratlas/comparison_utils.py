@@ -4,8 +4,8 @@ from typing import Any
 
 import sympy as sp
 
-from .simplification_policy import simplify_object
 from .normal_forms import TNFMatrix, TNFTensorArray, as_tnf_array, as_tnf_matrix, tnf_iter_indices
+from .simplification_policy import simplify_object
 from .symbolic_decision import is_equal, is_zero
 
 

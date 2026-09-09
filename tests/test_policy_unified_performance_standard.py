@@ -1,6 +1,6 @@
 from sympy.tensor.tensor import tensor_indices
 
-from tensoratlas.abstract_tensor import index_type, fully_symmetric_head
+from tensoratlas.abstract_tensor import fully_symmetric_head, index_type
 from tensoratlas.performance_engineering import timed_execute_rewrite_policy
 from tensoratlas.rewrite_families import (
     compose_rewrite_policies,
@@ -16,7 +16,9 @@ def test_unified_reduce_with_trace_uses_rewrite_policy_step():
     S = fully_symmetric_head("S", [idx.to_sympy(), idx.to_sympy()])
     a, b = tensor_indices("a b", idx.to_sympy())
     expr = S(-b, -a)
-    policy = rewrite_policy("abstract_only_metric", layer="abstract", families=("metric_delta",), mode="full", diagnostics=True)
+    policy = rewrite_policy(
+        "abstract_only_metric", layer="abstract", families=("metric_delta",), mode="full", diagnostics=True
+    )
     reduced, trace = unified_reduce_with_trace(expr, policy=policy)
     assert trace.steps[0].name == "rewrite_policy"
     assert trace.steps[0].details["policy"] == "abstract_only_metric"
@@ -27,11 +29,19 @@ def test_unified_reduce_with_trace_uses_rewrite_policy_step():
 
 def test_policy_composition_and_family_override_surface():
     p1 = rewrite_policy("p1", layer="abstract", families=("linearity",), mode="full")
-    p2 = rewrite_policy("p2", layer="abstract", families=("metric_delta",), mode="full", family_overrides={"metric_delta": {"max_passes": 2}})
+    p2 = rewrite_policy(
+        "p2",
+        layer="abstract",
+        families=("metric_delta",),
+        mode="full",
+        family_overrides={"metric_delta": {"max_passes": 2}},
+    )
     composed = compose_rewrite_policies("combo", p1, p2)
     assert composed.families == ("linearity", "metric_delta")
     assert composed.family_overrides["metric_delta"]["max_passes"] == 2
-    overridden = override_rewrite_policy_families(composed, append=("multiterm",), family_overrides={"multiterm": {"dimension": 4}})
+    overridden = override_rewrite_policy_families(
+        composed, append=("multiterm",), family_overrides={"multiterm": {"dimension": 4}}
+    )
     assert "multiterm" in overridden.families
     assert overridden.family_overrides["multiterm"]["dimension"] == 4
 
@@ -49,7 +59,9 @@ def test_timed_execute_rewrite_policy_reports_family_samples():
     S = fully_symmetric_head("S", [idx.to_sympy(), idx.to_sympy()])
     a, b = tensor_indices("a b", idx.to_sympy())
     expr = S(-b, -a)
-    policy = rewrite_policy("combo", layer="abstract", families=("linearity", "metric_delta"), mode="full", diagnostics=True)
+    policy = rewrite_policy(
+        "combo", layer="abstract", families=("linearity", "metric_delta"), mode="full", diagnostics=True
+    )
     _, report = timed_execute_rewrite_policy(expr, policy, use_cache=False)
     assert report.family_samples
     assert tuple(sample.name for sample in report.family_samples) == ("linearity", "metric_delta")

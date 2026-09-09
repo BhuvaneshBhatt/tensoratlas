@@ -15,7 +15,9 @@ class NormalFormContractResult:
     stable_under_equivalence: bool
 
 
-def check_normal_form_contract(expr: Any, normalize: Callable[[Any], Any], equivalent: Callable[[Any], Any] | None = None) -> NormalFormContractResult:
+def check_normal_form_contract(
+    expr: Any, normalize: Callable[[Any], Any], equivalent: Callable[[Any], Any] | None = None
+) -> NormalFormContractResult:
     normalized = normalize(expr)
     renormalized = normalize(normalized)
     equivalent_expr = equivalent(expr) if equivalent is not None else expr

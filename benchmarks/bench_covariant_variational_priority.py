@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import time
+
 import sympy as sp
 
 from tensoratlas.charts import CoordinateChart
 from tensoratlas.covariant_variational_geometry import (
+    coordinate_hypersurface_geometry,
     covariant_variational_problem,
     perturb_metric_geometry,
-    coordinate_hypersurface_geometry,
 )
 
 

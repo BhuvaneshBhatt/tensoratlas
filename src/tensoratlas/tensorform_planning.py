@@ -5,13 +5,15 @@ from typing import Any, Sequence
 
 import sympy as sp
 
-from .symbolic_decision import is_zero, light_simplify, canonical_simplify, is_equal
-from .bundle_identity import bundle_key, bundle_name, bundle_dim
-from .canonical_keys import structural_key
-from .simplification_policy import normal_simplify
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
+from .bundle_identity import bundle_dim, bundle_key, bundle_name
 from .cache_utils import BoundedCache
-from .tensorform_types import ContractionPlan, IndexedTensorForm, TensorFormTerm
+from .canonical_keys import structural_key
 from .fields import ScalarField
+from .simplification_policy import normal_simplify
+from .symbolic_decision import canonical_simplify, is_equal, is_zero, light_simplify
+from .tensorform_types import ContractionPlan, IndexedTensorForm, TensorFormTerm
 
 
 @dataclass(frozen=True)
@@ -34,6 +36,7 @@ _NORMAL_FORM_CACHE: BoundedCache[Any, IndexedTensorForm] = BoundedCache(maxsize=
 
 def _ti():
     from . import tensor_indices as ti
+
     return ti
 
 
@@ -44,7 +47,9 @@ def _estimate_factor_cost(leaf):
     return base + len(getattr(leaf, "indices", ()))
 
 
-def build_contraction_graph(indexed_factors: Sequence[Any] | IndexedTensorForm | Any, config: Any | None = None) -> dict[int, dict[int, int]]:
+def build_contraction_graph(
+    indexed_factors: Sequence[Any] | IndexedTensorForm | Any, config: Any | None = None
+) -> dict[int, dict[int, int]]:
     ti = _ti()
     indexed_factors = ti._coerce_indexed_factors(indexed_factors, config=config)
     graph: dict[int, dict[int, int]] = {i: {} for i in range(len(indexed_factors))}
@@ -69,7 +74,9 @@ def build_contraction_graph(indexed_factors: Sequence[Any] | IndexedTensorForm |
     return graph
 
 
-def build_contraction_plan(indexed_factors: Sequence[Any] | IndexedTensorForm | Any, config: Any | None = None) -> ContractionPlan:
+def build_contraction_plan(
+    indexed_factors: Sequence[Any] | IndexedTensorForm | Any, config: Any | None = None
+) -> ContractionPlan:
     ti = _ti()
     indexed_factors = ti._coerce_indexed_factors(indexed_factors, config=config)
     graph = build_contraction_graph(indexed_factors, config=config)
@@ -98,7 +105,12 @@ def _typed_factor_signature(leaf):
         leaf.tensor.variance_spec,
         tuple(getattr(b, "name", str(b)) for b in leaf.tensor.slot_bases),
         tuple((bundle_name(i.bundle), bundle_dim(i.bundle), i.variance, i.name) for i in leaf.indices),
-        tuple(sorted((k, tuple(tuple(g) for g in v)) for k, v in (getattr(leaf.tensor, "symmetry_metadata", {}) or {}).items())),
+        tuple(
+            sorted(
+                (k, tuple(tuple(g) for g in v))
+                for k, v in (getattr(leaf.tensor, "symmetry_metadata", {}) or {}).items()
+            )
+        ),
     )
 
 
@@ -106,29 +118,49 @@ def _tnf_cache_key(obj):
     ti = _ti()
     try:
         return ("nf", structural_key(obj))
-    except Exception:
-        return ("tnf_raw", type(obj).__name__, getattr(obj, "name", None), getattr(obj, "op", None), getattr(obj, "variance_spec", None))
+    except SYMBOLIC_FALLBACK_ERRORS:
+        return (
+            "tnf_raw",
+            type(obj).__name__,
+            getattr(obj, "name", None),
+            getattr(obj, "op", None),
+            getattr(obj, "variance_spec", None),
+        )
 
 
 def _special_tensor_cache_key(indexed_factors, scalar_expr):
     return (tuple(_typed_factor_signature(f) for f in indexed_factors), normal_simplify(scalar_expr))
 
 
-def special_tensor_normalize(indexed_factors: Sequence[Any] | IndexedTensorForm | Any, scalar_expr: sp.Expr | None = None, config: Any | None = None) -> SpecialTensorNormalizationResult:
+def special_tensor_normalize(
+    indexed_factors: Sequence[Any] | IndexedTensorForm | Any,
+    scalar_expr: sp.Expr | None = None,
+    config: Any | None = None,
+) -> SpecialTensorNormalizationResult:
     ti = _ti()
     if scalar_expr is None and isinstance(indexed_factors, IndexedTensorForm):
         if len(indexed_factors.terms) != 1:
-            raise ValueError("Special-tensor normalization expects a single TensorForm term when given an IndexedTensorForm.")
+            raise ValueError(
+                "Special-tensor normalization expects a single TensorForm term when given an IndexedTensorForm."
+            )
         term = indexed_factors.terms[0]
         scalar_expr = term.scalar
-        indexed_factors = tuple(ti._authoritative_tnf_to_expr(IndexedTensorForm((TensorFormTerm(sp.Integer(1), (f,), (), ()),))) for f in term.factors)
+        indexed_factors = tuple(
+            ti._authoritative_tnf_to_expr(IndexedTensorForm((TensorFormTerm(sp.Integer(1), (f,), (), ()),)))
+            for f in term.factors
+        )
     elif scalar_expr is None and isinstance(indexed_factors, (ti.IndexedTensor, ti.IndexedTensorExpr)):
         nf = ti.to_indexed_tensor_form(indexed_factors, config=config)
         if len(nf.terms) != 1:
-            raise ValueError("Special-tensor normalization expects a single TensorForm term when given an indexed expression.")
+            raise ValueError(
+                "Special-tensor normalization expects a single TensorForm term when given an indexed expression."
+            )
         term = nf.terms[0]
         scalar_expr = term.scalar
-        indexed_factors = tuple(ti._authoritative_tnf_to_expr(IndexedTensorForm((TensorFormTerm(sp.Integer(1), (f,), (), ()),))) for f in term.factors)
+        indexed_factors = tuple(
+            ti._authoritative_tnf_to_expr(IndexedTensorForm((TensorFormTerm(sp.Integer(1), (f,), (), ()),)))
+            for f in term.factors
+        )
     elif scalar_expr is None:
         scalar_expr = sp.Integer(1)
     indexed_factors = tuple(indexed_factors)
@@ -186,14 +218,14 @@ def _collect_normal_form(obj):
         nf = IndexedTensorForm((ti._leaf_fast_monomial(obj),))
         _NORMAL_FORM_CACHE[key] = nf
         return nf
-    if isinstance(obj, ti.IndexedTensorExpr) and obj.op == 'add':
+    if isinstance(obj, ti.IndexedTensorExpr) and obj.op == "add":
         terms = []
         for a in ti._flatten_add(obj):
             terms.extend(_collect_normal_form(a).terms)
         nf = ti._combine_like_terms_nf(IndexedTensorForm(tuple(terms)))
         _NORMAL_FORM_CACHE[key] = nf
         return nf
-    if isinstance(obj, ti.IndexedTensorExpr) and obj.op == 'tensor_product':
+    if isinstance(obj, ti.IndexedTensorExpr) and obj.op == "tensor_product":
         scalar = sp.Integer(1)
         factors = []
         free_sig = []
@@ -231,7 +263,11 @@ def render_indexed_tensor_form(nf: IndexedTensorForm, options: TensorFormRenderO
         return "0"
     pieces = []
     for term in nf.terms:
-        coeff = "" if (not options.show_coefficients or is_equal(light_simplify(term.scalar), sp.Integer(1))) else f"{term.scalar} * "
+        coeff = (
+            ""
+            if (not options.show_coefficients or is_equal(light_simplify(term.scalar), sp.Integer(1)))
+            else f"{term.scalar} * "
+        )
         facs = []
         for f in term.factors:
             if isinstance(f, tuple) and len(f) >= 5:

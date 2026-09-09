@@ -3,8 +3,8 @@ import sympy as sp
 from tensoratlas import coordinate_chart, transform_coordinates
 from tensoratlas.basis import gram_schmidt_frame
 from tensoratlas.fields import TensorField
-from tensoratlas.tensor_core import TensorObject, deviatoric_part, double_contraction, to_voigt
 from tensoratlas.normal_forms import as_tnf_matrix, tnf_build_array
+from tensoratlas.tensor_core import TensorObject, deviatoric_part, double_contraction, to_voigt
 
 
 def test_new_coordinate_families_are_registered():
@@ -17,7 +17,7 @@ def test_new_coordinate_families_are_registered():
 def test_rindler_to_minkowski_transform():
     rind = coordinate_chart("Rindler", "Standard", 4)
     mink = coordinate_chart("Minkowski", "Cartesian", 4)
-    rho, eta, y, z = sp.symbols('rho eta y z', positive=True, real=True)
+    rho, eta, y, z = sp.symbols("rho eta y z", positive=True, real=True)
     out = transform_coordinates(rind, mink, (rho, eta, y, z))
     assert out[0] == rho * sp.sinh(eta)
     assert out[1] == rho * sp.cosh(eta)
@@ -49,7 +49,7 @@ def test_deviatoric_and_double_contraction_and_voigt():
     chart = coordinate_chart("Euclidean", "Cartesian", 3)
     base = sp.Matrix([[2, 1, 0], [1, 2, 0], [0, 0, 2]])
     arr = tnf_build_array((3, 3), lambda idx: base[idx])
-    tf = TensorField(chart, arr, 'll')
+    tf = TensorField(chart, arr, "ll")
     obj = TensorObject.from_tensor_field(tf)
     dev = deviatoric_part(obj)
     assert sp.simplify(dev.components[0, 0]) == 0

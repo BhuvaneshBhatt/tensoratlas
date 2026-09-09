@@ -1,0 +1,27 @@
+{
+  "tensoratlas.core.components": {
+    "canonical": "tensoratlas.realizations.components",
+    "pure_shim": true,
+    "status": "deprecated"
+  },
+  "tensoratlas.core.vector_calculus": {
+    "canonical": "tensoratlas.realizations.vector_calculus",
+    "pure_shim": true,
+    "status": "deprecated"
+  },
+  "tensoratlas.tensor_valued_forms": {
+    "canonical": "tensoratlas.realizations.tensor_valued_forms",
+    "pure_shim": true,
+    "status": "deprecated"
+  },
+  "tensoratlas.tensor_valued_forms.cartan": {
+    "canonical": "tensoratlas.realizations.forms_cartan",
+    "pure_shim": true,
+    "status": "deprecated"
+  },
+  "tensoratlas.tensor_valued_forms.valued": {
+    "canonical": "tensoratlas.realizations.tensor_valued_forms",
+    "pure_shim": true,
+    "status": "deprecated"
+  }
+}

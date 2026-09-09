@@ -1,7 +1,7 @@
 import pytest
 import sympy as sp
 
-from tensoratlas.geometric_algebra import GeometricAlgebra, reflect, rotor, rotate
+from tensoratlas.geometric_algebra import GeometricAlgebra, reflect, rotate, rotor
 
 
 def test_rejects_non_diagonal_metric_until_supported():

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import time
 
-from tensoratlas import TensorIndex, IndexBundle, IndexedTensor, IndexedTensorExpr, tensor_graph, tensor_reduce
+from tensoratlas import IndexBundle, IndexedTensor, IndexedTensorExpr, TensorIndex, tensor_graph, tensor_reduce
 
 
 def main() -> None:

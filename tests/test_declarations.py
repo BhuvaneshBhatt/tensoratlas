@@ -1,8 +1,8 @@
 import sympy as sp
 
 from tensoratlas.declarations import (
-    DeclarationError,
     CurvatureConventionPolicy,
+    DeclarationError,
     TensorSymmetryDeclaration,
     declaration_registry,
     standard_riemannian_registry,

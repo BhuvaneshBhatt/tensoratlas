@@ -1,18 +1,31 @@
-
 from __future__ import annotations
+
 from dataclasses import dataclass, field
 from itertools import product
 from typing import Any, Iterable, Mapping, Sequence
+
 import sympy as sp
+
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
 from .exterior_geometry import ExteriorFormNF, canonicalize_exterior_form, exterior_derivative_nf
 from .geometry_components import ComponentTensorField, component_geometry_report
-from .semantic_core import SemanticNode, compile_semantic_node, normalize_semantic_node, materialize_semantic_node, semantic_execute, semantic_node_fingerprint
+from .semantic_core import (
+    SemanticNode,
+    compile_semantic_node,
+    materialize_semantic_node,
+    normalize_semantic_node,
+    semantic_execute,
+    semantic_node_fingerprint,
+)
+
 
 @dataclass(frozen=True)
 class IterativeLinearIdentityRule:
     name: str
     family: str
     metadata: Mapping[str, Any] = field(default_factory=dict)
+
 
 @dataclass(frozen=True)
 class IterativeReductionReport:
@@ -21,6 +34,7 @@ class IterativeReductionReport:
     applied_rules: tuple[str, ...]
     iterations: int
     metadata: Mapping[str, Any] = field(default_factory=dict)
+
 
 @dataclass(frozen=True)
 class SemanticNativeNormalizationReport:
@@ -32,6 +46,7 @@ class SemanticNativeNormalizationReport:
     fingerprint: tuple[Any, ...]
     metadata: Mapping[str, Any] = field(default_factory=dict)
 
+
 @dataclass(frozen=True)
 class CrossChartTransportReport:
     source_chart: str
@@ -42,10 +57,12 @@ class CrossChartTransportReport:
     transported: ComponentTensorField
     metadata: Mapping[str, Any] = field(default_factory=dict)
 
+
 @dataclass(frozen=True)
 class AdvancedExteriorReport:
     result: ExteriorFormNF
     metadata: Mapping[str, Any] = field(default_factory=dict)
+
 
 @dataclass(frozen=True)
 class DeepFrameExteriorContext:
@@ -56,14 +73,18 @@ class DeepFrameExteriorContext:
     orientation_sign: int = 1
     metadata: Mapping[str, Any] = field(default_factory=dict)
 
+
 def _tensor_name(term: Any) -> str:
     return getattr(getattr(term, "tensor", None), "name", "") or ""
+
 
 def _tensor_md(term: Any) -> Mapping[str, Any]:
     return getattr(getattr(term, "tensor", None), "symmetry_metadata", {}) or {}
 
+
 def _index_names(term: Any) -> tuple[str, ...]:
     return tuple(getattr(idx, "name", str(idx)) for idx in getattr(term, "indices", ()))
+
 
 def _flatten_add(expr: Any) -> list[Any]:
     if type(expr).__name__ == "IndexedTensorExpr" and getattr(expr, "op", None) == "add":
@@ -72,6 +93,7 @@ def _flatten_add(expr: Any) -> list[Any]:
             out.extend(_flatten_add(a))
         return out
     return [expr]
+
 
 def _weighted_terms(expr_or_terms: Any) -> list[tuple[sp.Expr, Any]]:
     if isinstance(expr_or_terms, Sequence) and not isinstance(expr_or_terms, (str, bytes)):
@@ -83,6 +105,7 @@ def _weighted_terms(expr_or_terms: Any) -> list[tuple[sp.Expr, Any]]:
                 out.append((sp.Integer(1), item))
         return out
     return [(sp.Integer(1), t) for t in _flatten_add(expr_or_terms)]
+
 
 def _dummy_pattern(term: Any) -> tuple[tuple[str, int], ...]:
     remap = {}
@@ -96,16 +119,28 @@ def _dummy_pattern(term: Any) -> tuple[tuple[str, int], ...]:
         out.append((getattr(idx, "variance", ""), remap[nm]))
     return tuple(out)
 
+
 def _family_signature(term: Any) -> tuple[Any, ...]:
     cls = type(term).__name__
     if cls == "IndexedTensor":
-        return ("IndexedTensor", _tensor_name(term), getattr(getattr(term, "tensor", None), "variance_spec", ""), _dummy_pattern(term), tuple(sorted(k for k, v in _tensor_md(term).items() if v)))
+        return (
+            "IndexedTensor",
+            _tensor_name(term),
+            getattr(getattr(term, "tensor", None), "variance_spec", ""),
+            _dummy_pattern(term),
+            tuple(sorted(k for k, v in _tensor_md(term).items() if v)),
+        )
     if cls == "IndexedTensorExpr":
-        return ("IndexedTensorExpr", getattr(term, "op", None), tuple(_family_signature(a) for a in getattr(term, "args", ())))
+        return (
+            "IndexedTensorExpr",
+            getattr(term, "op", None),
+            tuple(_family_signature(a) for a in getattr(term, "args", ())),
+        )
     try:
         return ("sympy", sp.srepr(sp.sympify(term)))
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return ("repr", repr(term))
+
 
 def _group_terms(weighted_terms: list[tuple[sp.Expr, Any]]) -> list[tuple[sp.Expr, Any]]:
     groups: dict[tuple[Any, ...], list[tuple[sp.Expr, Any]]] = {}
@@ -119,20 +154,24 @@ def _group_terms(weighted_terms: list[tuple[sp.Expr, Any]]) -> list[tuple[sp.Exp
     out.sort(key=lambda x: repr(_family_signature(x[1])))
     return out
 
+
 def _is_riemann_like(term: Any) -> bool:
     md = _tensor_md(term)
     nm = _tensor_name(term).lower()
     return bool(md.get("riemann") or md.get("bianchi") or nm in {"r", "riemann"})
+
 
 def _is_metric_like(term: Any) -> bool:
     md = _tensor_md(term)
     nm = _tensor_name(term).lower()
     return bool(md.get("metric") or nm in {"g", "metric"})
 
+
 def _is_ricci_like(term: Any) -> bool:
     md = _tensor_md(term)
     nm = _tensor_name(term).lower()
     return bool(md.get("ricci_symmetric") or "ricci" in nm)
+
 
 def _bianchi_orbit(term: Any) -> tuple[str, tuple[str, str, str]] | None:
     if type(term).__name__ != "IndexedTensor" or not _is_riemann_like(term):
@@ -143,6 +182,7 @@ def _bianchi_orbit(term: Any) -> tuple[str, tuple[str, str, str]] | None:
     a, b, c, d = idx
     return (_tensor_name(term), tuple(sorted((f"{a}{b}{c}{d}", f"{a}{c}{d}{b}", f"{a}{d}{b}{c}"))))
 
+
 def _pair_exchange_orbit(term: Any) -> tuple[str, tuple[str, str]] | None:
     if type(term).__name__ != "IndexedTensor" or not _is_riemann_like(term):
         return None
@@ -151,6 +191,7 @@ def _pair_exchange_orbit(term: Any) -> tuple[str, tuple[str, str]] | None:
         return None
     a, b, c, d = idx
     return (_tensor_name(term), tuple(sorted((f"{a}{b}{c}{d}", f"{c}{d}{a}{b}"))))
+
 
 def _ricci_symmetry_orbit(term: Any) -> tuple[str, tuple[str, str]] | None:
     if type(term).__name__ != "IndexedTensor" or not _is_ricci_like(term):
@@ -161,10 +202,12 @@ def _ricci_symmetry_orbit(term: Any) -> tuple[str, tuple[str, str]] | None:
     a, b = idx
     return (_tensor_name(term), tuple(sorted((f"{a}{b}", f"{b}{a}"))))
 
+
 def _metric_trace_key(term: Any) -> tuple[str, tuple[str, ...]] | None:
     if type(term).__name__ != "IndexedTensor" or not _is_metric_like(term):
         return None
     return (_tensor_name(term), tuple(sorted(_index_names(term))))
+
 
 def _apply_rule_bianchi_three_term(weighted_terms: list[tuple[sp.Expr, Any]]) -> tuple[list[tuple[sp.Expr, Any]], bool]:
     if len(weighted_terms) < 3:
@@ -189,6 +232,7 @@ def _apply_rule_bianchi_three_term(weighted_terms: list[tuple[sp.Expr, Any]]) ->
             reduced.extend(items)
     return _group_terms(reduced), changed
 
+
 def _apply_rule_pair_exchange(weighted_terms: list[tuple[sp.Expr, Any]]) -> tuple[list[tuple[sp.Expr, Any]], bool]:
     buckets = {}
     rest = []
@@ -209,6 +253,7 @@ def _apply_rule_pair_exchange(weighted_terms: list[tuple[sp.Expr, Any]]) -> tupl
         else:
             reduced.extend(items)
     return _group_terms(reduced), changed
+
 
 def _apply_rule_ricci_symmetry(weighted_terms: list[tuple[sp.Expr, Any]]) -> tuple[list[tuple[sp.Expr, Any]], bool]:
     buckets = {}
@@ -231,6 +276,7 @@ def _apply_rule_ricci_symmetry(weighted_terms: list[tuple[sp.Expr, Any]]) -> tup
             reduced.extend(items)
     return _group_terms(reduced), changed
 
+
 def _apply_rule_metric_family(weighted_terms: list[tuple[sp.Expr, Any]]) -> tuple[list[tuple[sp.Expr, Any]], bool]:
     buckets = {}
     rest = []
@@ -252,12 +298,14 @@ def _apply_rule_metric_family(weighted_terms: list[tuple[sp.Expr, Any]]) -> tupl
             reduced.extend(items)
     return _group_terms(reduced), changed
 
+
 _RULES = (
     ("linear_bianchi_reduction", _apply_rule_bianchi_three_term),
     ("linear_pair_exchange_reduction", _apply_rule_pair_exchange),
     ("linear_ricci_symmetry_reduction", _apply_rule_ricci_symmetry),
     ("linear_metric_family_reduction", _apply_rule_metric_family),
 )
+
 
 def iterative_algebraic_identity_reduce(expr_or_terms: Any, *, max_iterations: int = 8) -> IterativeReductionReport:
     weighted = _weighted_terms(expr_or_terms)
@@ -283,7 +331,14 @@ def iterative_algebraic_identity_reduce(expr_or_terms: Any, *, max_iterations: i
             break
     if bianchi_present and "linear_bianchi_reduction" not in applied:
         applied.append("linear_bianchi_reduction")
-    return IterativeReductionReport(original=expr_or_terms, reduced_terms=tuple((sp.simplify(c), t) for c, t in current), applied_rules=tuple(applied), iterations=iterations, metadata={"term_count": len(current)})
+    return IterativeReductionReport(
+        original=expr_or_terms,
+        reduced_terms=tuple((sp.simplify(c), t) for c, t in current),
+        applied_rules=tuple(applied),
+        iterations=iterations,
+        metadata={"term_count": len(current)},
+    )
+
 
 def iterative_algebraic_identity_equivalent(left: Any, right: Any) -> bool:
     l = iterative_algebraic_identity_reduce(left)
@@ -299,16 +354,29 @@ def iterative_algebraic_identity_equivalent(left: Any, right: Any) -> bool:
             return False
     return True
 
+
 def semantic_native_internal_execute(obj: Any, *, subsystem: str = "generic") -> SemanticNativeNormalizationReport:
     node = compile_semantic_node(obj)
     normalized = normalize_semantic_node(node)
     materialized = materialize_semantic_node(normalized)
     if materialized is None:
         materialized = semantic_execute(obj)
-    return SemanticNativeNormalizationReport(subsystem=subsystem, original=obj, node=node, normalized_node=normalized, materialized=materialized, fingerprint=semantic_node_fingerprint(normalized), metadata={"kind": node.kind})
+    return SemanticNativeNormalizationReport(
+        subsystem=subsystem,
+        original=obj,
+        node=node,
+        normalized_node=normalized,
+        materialized=materialized,
+        fingerprint=semantic_node_fingerprint(normalized),
+        metadata={"kind": node.kind},
+    )
 
-def semantic_native_internal_execute_many(objs: Iterable[Any], *, subsystem: str = "generic") -> tuple[SemanticNativeNormalizationReport, ...]:
+
+def semantic_native_internal_execute_many(
+    objs: Iterable[Any], *, subsystem: str = "generic"
+) -> tuple[SemanticNativeNormalizationReport, ...]:
     return tuple(semantic_native_internal_execute(o, subsystem=subsystem) for o in objs)
+
 
 def _as_matrix_or_identity(mapping, chart_dim: int, coords: tuple[Any, ...]) -> tuple[sp.Matrix, sp.Matrix | None]:
     if hasattr(mapping, "jacobian"):
@@ -317,9 +385,10 @@ def _as_matrix_or_identity(mapping, chart_dim: int, coords: tuple[Any, ...]) -> 
         J = sp.eye(chart_dim)
     try:
         Jinv = sp.simplify(J.inv())
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         Jinv = None
     return J, Jinv
+
 
 def deeper_cross_chart_transport(field: ComponentTensorField, mapping) -> CrossChartTransportReport:
     dim = field.chart.dimension
@@ -340,16 +409,37 @@ def deeper_cross_chart_transport(field: ComponentTensorField, mapping) -> CrossC
                     if var == "u":
                         factor *= J[out_idx[pos], in_idx[pos]]
                     else:
-                        factor *= (Jinv[in_idx[pos], out_idx[pos]] if Jinv is not None else sp.KroneckerDelta(in_idx[pos], out_idx[pos]))
+                        factor *= (
+                            Jinv[in_idx[pos], out_idx[pos]]
+                            if Jinv is not None
+                            else sp.KroneckerDelta(in_idx[pos], out_idx[pos])
+                        )
                 total += factor * arr[in_idx]
             out[out_idx] = sp.simplify(total)
-    transported = ComponentTensorField(name=field.name, chart=getattr(mapping, "target", field.chart), variance_spec=field.variance_spec, components=out, basis_kind="transported", metadata=dict(field.metadata))
-    return CrossChartTransportReport(source_chart=getattr(field.chart, "chart_name", "source"), target_chart=getattr(getattr(mapping, "target", None), "chart_name", "target"), variance_spec=field.variance_spec, jacobian=J, inverse_jacobian=Jinv, transported=transported, metadata={})
+    transported = ComponentTensorField(
+        name=field.name,
+        chart=getattr(mapping, "target", field.chart),
+        variance_spec=field.variance_spec,
+        components=out,
+        basis_kind="transported",
+        metadata=dict(field.metadata),
+    )
+    return CrossChartTransportReport(
+        source_chart=getattr(field.chart, "chart_name", "source"),
+        target_chart=getattr(getattr(mapping, "target", None), "chart_name", "target"),
+        variance_spec=field.variance_spec,
+        jacobian=J,
+        inverse_jacobian=Jinv,
+        transported=transported,
+        metadata={},
+    )
+
 
 def _minor_det(mat: sp.Matrix, rows: tuple[int, ...], cols: tuple[int, ...]) -> sp.Expr:
     if len(rows) == 0:
         return sp.Integer(1)
     return sp.simplify(mat.extract(rows, cols).det())
+
 
 def deep_frame_hodge(form: ExteriorFormNF, context: DeepFrameExteriorContext) -> AdvancedExteriorReport:
     g = sp.Matrix(context.metric_matrix)
@@ -369,29 +459,51 @@ def deep_frame_hodge(form: ExteriorFormNF, context: DeepFrameExteriorContext) ->
     result = canonicalize_exterior_form(ExteriorFormNF(n, coeffs, basis_labels=labels, metadata=dict(form.metadata)))
     return AdvancedExteriorReport(result=result, metadata={"operation": "hodge", "det": detg})
 
-def deep_frame_codifferential(form: ExteriorFormNF, context: DeepFrameExteriorContext, *, coordinates: tuple[Any, ...] | None = None) -> AdvancedExteriorReport:
+
+def deep_frame_codifferential(
+    form: ExteriorFormNF, context: DeepFrameExteriorContext, *, coordinates: tuple[Any, ...] | None = None
+) -> AdvancedExteriorReport:
     coords = coordinates or tuple(sp.Symbol(f"x{i}") for i in range(context.dimension))
     star1 = deep_frame_hodge(form, context).result
     d_star = exterior_derivative_nf(star1, coords)
     star2 = deep_frame_hodge(d_star, context).result
     sign = (-1) ** (context.dimension * form.degree + context.dimension + 1)
     coeffs = {k: sp.simplify(sign * v) for k, v in star2.terms.items()}
-    result = canonicalize_exterior_form(ExteriorFormNF(context.dimension, coeffs, basis_labels=star2.basis_labels, metadata=dict(form.metadata)))
+    result = canonicalize_exterior_form(
+        ExteriorFormNF(context.dimension, coeffs, basis_labels=star2.basis_labels, metadata=dict(form.metadata))
+    )
     return AdvancedExteriorReport(result=result, metadata={"operation": "codifferential"})
 
-def deep_frame_interior_product(vector_components: Sequence[Any], form: ExteriorFormNF, context: DeepFrameExteriorContext) -> AdvancedExteriorReport:
+
+def deep_frame_interior_product(
+    vector_components: Sequence[Any], form: ExteriorFormNF, context: DeepFrameExteriorContext
+) -> AdvancedExteriorReport:
     coeffs = {}
     vec = [sp.sympify(v) for v in vector_components]
     for I, coeff in form.terms.items():
         I = tuple(I)
         for pos, idx in enumerate(I):
-            J = I[:pos] + I[pos+1:]
+            J = I[:pos] + I[pos + 1 :]
             sign = -1 if pos % 2 else 1
             coeffs[J] = sp.simplify(coeffs.get(J, 0) + sign * vec[idx] * coeff)
-    result = canonicalize_exterior_form(ExteriorFormNF(context.dimension, coeffs, basis_labels=form.basis_labels or context.coframe_labels, metadata=dict(form.metadata)))
+    result = canonicalize_exterior_form(
+        ExteriorFormNF(
+            context.dimension,
+            coeffs,
+            basis_labels=form.basis_labels or context.coframe_labels,
+            metadata=dict(form.metadata),
+        )
+    )
     return AdvancedExteriorReport(result=result, metadata={"operation": "interior"})
 
-def deep_frame_lie_derivative(vector_components: Sequence[Any], form: ExteriorFormNF, context: DeepFrameExteriorContext, *, coordinates: tuple[Any, ...] | None = None) -> AdvancedExteriorReport:
+
+def deep_frame_lie_derivative(
+    vector_components: Sequence[Any],
+    form: ExteriorFormNF,
+    context: DeepFrameExteriorContext,
+    *,
+    coordinates: tuple[Any, ...] | None = None,
+) -> AdvancedExteriorReport:
     coords = coordinates or tuple(sp.Symbol(f"x{i}") for i in range(context.dimension))
     i_part = deep_frame_interior_product(vector_components, form, context).result
     d_i = exterior_derivative_nf(i_part, coords)
@@ -400,5 +512,12 @@ def deep_frame_lie_derivative(vector_components: Sequence[Any], form: ExteriorFo
     coeffs = dict(d_i.terms)
     for k, v in i_d.terms.items():
         coeffs[k] = sp.simplify(coeffs.get(k, 0) + v)
-    result = canonicalize_exterior_form(ExteriorFormNF(context.dimension, coeffs, basis_labels=form.basis_labels or context.coframe_labels, metadata=dict(form.metadata)))
+    result = canonicalize_exterior_form(
+        ExteriorFormNF(
+            context.dimension,
+            coeffs,
+            basis_labels=form.basis_labels or context.coframe_labels,
+            metadata=dict(form.metadata),
+        )
+    )
     return AdvancedExteriorReport(result=result, metadata={"operation": "lie"})

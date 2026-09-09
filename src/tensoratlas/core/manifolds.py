@@ -1,9 +1,10 @@
 """Semantic objects for manifolds and tensor bundles.
 
-These classes are intentionally independent of SymPy.  They describe the
+These classes are independent of SymPy.  They describe the
 mathematical domain on which tensor expressions live; realization as SymPy,
 coordinate components, or another backend is a separate layer.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field

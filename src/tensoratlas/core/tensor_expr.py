@@ -1,11 +1,12 @@
 """Semantic tensor expression tree and monoterm canonicalization.
 
-The core layer is intentionally independent of SymPy.  It performs only tensor
+The core layer is independent of SymPy.  It performs only tensor
 structural normalization: slot symmetries, dummy-index alpha-renaming,
 commutative-factor ordering, Kronecker-delta contraction, and metric/inverse
-metric contractions.  Scalar algebra is deliberately limited to rational
+metric contractions.  Scalar algebra is limited to rational
 coefficients so this layer remains import-light and predictable.
 """
+
 from __future__ import annotations
 
 from collections import defaultdict

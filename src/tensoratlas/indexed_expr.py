@@ -1,3 +1,3 @@
-from .tensor_indices import TensorIndex, IndexedTensor, IndexedTensorExpr, indexed, indices
+from .tensor_indices import IndexedTensor, IndexedTensorExpr, TensorIndex, indexed, indices
 
 __all__ = ["TensorIndex", "IndexedTensor", "IndexedTensorExpr", "indexed", "indices"]

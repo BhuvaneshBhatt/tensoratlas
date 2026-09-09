@@ -1,11 +1,12 @@
 """Pure-Python permutation-group backend for tensor-index canonicalization.
 
-The backend is correctness-first and intentionally mirrors the public shape of
+The backend is correctness-first and mirrors the public shape of
 an optimized canonicalization backend.  It supports signed generators, explicit
 small-group closure for oracle tests, stabilizer-chain operations, Schreier
 transversal data, and a backend protocol that a later Rust + pyo3 extension can
 implement without changing the semantic tensor layer.
 """
+
 from __future__ import annotations
 
 from collections import deque
@@ -180,7 +181,10 @@ class PermutationGroup:
     @classmethod
     def antisymmetric(cls, degree: int, points: Iterable[int] | None = None) -> "PermutationGroup":
         block = tuple(range(degree) if points is None else points)
-        generators = [SignedPermutation(Permutation.transposition(degree, left, right), -1) for left, right in zip(block, block[1:])]
+        generators = [
+            SignedPermutation(Permutation.transposition(degree, left, right), -1)
+            for left, right in zip(block, block[1:])
+        ]
         return cls(degree, generators)
 
     @property
@@ -298,7 +302,7 @@ class StabilizerChain:
     orders: tuple[int, ...]
     orbits: tuple[tuple[int, ...], ...]
     transversals: tuple[dict[int, SignedPermutation], ...]
-    signed_identity_available: bool = False
+    signed_identity: bool = False
 
     @property
     def group_order(self) -> int:
@@ -331,7 +335,7 @@ class StabilizerChain:
             representative = representative.compose(transversal)
         identity = SignedPermutation.identity(self.degree)
         success = residue == identity
-        if not success and self.signed_identity_available:
+        if not success and self.signed_identity:
             signed_identity = SignedPermutation(Permutation.identity(self.degree), -1)
             if residue == signed_identity:
                 representative = representative.compose(signed_identity)
@@ -370,8 +374,7 @@ class CanonicalizationBackend(Protocol):
     code can swap backend implementations without depending on native details.
     """
 
-    def schreier_sims(self, group: PermutationGroup, base: Iterable[int] | None = None) -> StabilizerChain:
-        ...
+    def schreier_sims(self, group: PermutationGroup, base: Iterable[int] | None = None) -> StabilizerChain: ...
 
     def canonicalize_double_coset(
         self,
@@ -381,8 +384,7 @@ class CanonicalizationBackend(Protocol):
         *,
         labels: Sequence | None = None,
         base: Iterable[int] | None = None,
-    ) -> CanonicalDoubleCosetResult:
-        ...
+    ) -> CanonicalDoubleCosetResult: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -440,7 +442,7 @@ def schreier_sims(group: PermutationGroup, base: Iterable[int] | None = None) ->
         orders=tuple(orders),
         orbits=tuple(orbits),
         transversals=tuple(transversals),
-        signed_identity_available=SignedPermutation(Permutation.identity(group.degree), -1) in group.closure(),
+        signed_identity=SignedPermutation(Permutation.identity(group.degree), -1) in group.closure(),
     )
 
 
@@ -480,7 +482,7 @@ def reference_double_coset(
 ) -> CanonicalDoubleCosetResult:
     """Return a canonical representative of ``left * representative * right``.
 
-    This reference implementation deliberately enumerates the two explicitly
+    This reference implementation enumerates the two explicitly
     generated small groups and is used as an oracle for optional stabilizer-chain
     and native backends.  If the same minimal image is attainable with both
     signs, ``zero`` is set to ``True``.
@@ -528,7 +530,8 @@ def reference_double_coset(
                 best_signs.add(candidate.sign)
                 if best_candidate is None or candidate.permutation.mapping < best_candidate.permutation.mapping:
                     best_candidate = candidate
-    assert best_image is not None
+    if best_image is None:
+        raise RuntimeError("canonical search completed without an image")
     zero = len(best_signs) > 1
     sign = 0 if zero else next(iter(best_signs))
     canonical = None if zero else best_candidate
@@ -546,12 +549,11 @@ def canonical_double_coset_reference(
     """Explicit closure-enumerating double-coset oracle.
 
     This is the correctness/reference implementation used by tests and by the
-    current pure-Python backend.  It is intentionally not advertised as a fast
+    current pure-Python backend.  It is not advertised as a fast
     production backend; optional native code should implement the backend
     protocol and leave this function as the oracle.
     """
     return reference_double_coset(left_group, representative, right_group, labels=labels, base=base)
-
 
 
 def brute_force_double_coset(

@@ -32,4 +32,4 @@ class FormDegreeError(TensorAtlasError):
 
 
 class UnsupportedGeometryError(NotImplementedError, TensorAtlasError):
-    """Raised when a mathematically meaningful operation is intentionally unsupported."""
+    """Raised when a mathematically meaningful operation is unsupported."""

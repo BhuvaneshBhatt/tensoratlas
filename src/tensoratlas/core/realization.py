@@ -1,4 +1,5 @@
 """Bridge abstract semantic tensor expressions to component tensors."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -6,7 +7,14 @@ from fractions import Fraction
 from itertools import product
 from typing import Mapping
 
-from .components import Basis, ComponentTensor, Scalar, generalized_delta_component_tensor, levi_civita_symbol_component_tensor
+from tensoratlas.realizations.components import (
+    Basis,
+    ComponentTensor,
+    Scalar,
+    generalized_delta_component_tensor,
+    levi_civita_symbol_component_tensor,
+)
+
 from .indices import AbstractIndex
 from .manifolds import TensorKernelError
 from .tensor_expr import TensorExpr, TensorFactor, TensorTerm
@@ -30,17 +38,23 @@ class ComponentRealizationRegistry:
         if key in self.tensors:
             return self.tensors[key]
         if head.role == "epsilon":
-            tensor = levi_civita_symbol_component_tensor(head.name, self.basis, variance=tuple(v or "down" for v in variance))
+            tensor = levi_civita_symbol_component_tensor(
+                head.name, self.basis, variance=tuple(v or "down" for v in variance)
+            )
             self.register(tensor)
             return tensor
         if head.role == "generalized_delta":
             tensor = generalized_delta_component_tensor(head.name, self.basis, head.rank // 2)
             self.register(tensor)
             return tensor
-        raise TensorKernelError(f"No component realization registered for tensor head {head.name!r} with variance {variance!r}.")
+        raise TensorKernelError(
+            f"No component realization registered for tensor head {head.name!r} with variance {variance!r}."
+        )
 
 
-def realize_tensor_expression(expr: TensorExpr, registry: ComponentRealizationRegistry, *, head_name: str = "Realized") -> ComponentTensor | Scalar:
+def realize_tensor_expression(
+    expr: TensorExpr, registry: ComponentRealizationRegistry, *, head_name: str = "Realized"
+) -> ComponentTensor | Scalar:
     """Realize an abstract tensor expression as components in ``registry.basis``.
 
     Free abstract indices become output component slots, ordered by the semantic
@@ -71,7 +85,9 @@ def realize_tensor_expression(expr: TensorExpr, registry: ComponentRealizationRe
     return ComponentTensor(head, registry.basis, comps, variance=variance)
 
 
-def _realize_term_scalar(term: TensorTerm, registry: ComponentRealizationRegistry, free_assignment: Mapping[tuple[str, object], int]) -> Scalar:
+def _realize_term_scalar(
+    term: TensorTerm, registry: ComponentRealizationRegistry, free_assignment: Mapping[tuple[str, object], int]
+) -> Scalar:
     dim = registry.basis.dimension
     dummy_names = _dummy_families(term)
     total = 0

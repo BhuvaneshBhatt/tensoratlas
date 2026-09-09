@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from tensoratlas.semantic_ir import TensorExpr, ir_to_dict, normalize_tensor_expr
-from tensoratlas.variational_gr import add, symbol, variation, covariant_derivative
-from tensoratlas.curvature_relations import Riemann, curvature_object_to_ir, curvature_reduce_to_ir
 from tensoratlas.curvature_normal_forms import curvature_normal_form
+from tensoratlas.curvature_relations import Riemann, curvature_object_to_ir, curvature_reduce_to_ir
+from tensoratlas.semantic_ir import TensorExpr, ir_to_dict, normalize_tensor_expr
+from tensoratlas.variational_gr import add, covariant_derivative, symbol, variation
 
 
 def test_variational_constructors_use_shared_tensor_expr():

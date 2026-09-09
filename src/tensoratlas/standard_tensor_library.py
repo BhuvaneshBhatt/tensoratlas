@@ -44,12 +44,11 @@ class StandardTensorLibrary:
     identities: Mapping[str, StandardIdentitySpec] = field(default_factory=dict)
 
 
-
 def _riemannian_library() -> StandardTensorLibrary:
     tangent = index_type("M", dimension=None, metric_symmetry=1, metric_name="g")
     g = metric(tangent, name="g")
-    eps = fully_antisymmetric_head("epsilon", [tangent.to_sympy()]*4)
-    sym2 = fully_symmetric_head("S", [tangent.to_sympy()]*2)
+    eps = fully_antisymmetric_head("epsilon", [tangent.to_sympy()] * 4)
+    sym2 = fully_symmetric_head("S", [tangent.to_sympy()] * 2)
     riem = riemann_tensor_head("Riemann", tangent.to_sympy())
     ric = ricci_tensor_head("Ricci", tangent.to_sympy())
     weyl = weyl_tensor_head("Weyl", tangent.to_sympy())
@@ -57,7 +56,9 @@ def _riemannian_library() -> StandardTensorLibrary:
     lc = connection("LeviCivita", tangent, metric=g, metric_compatible=True)
     tors = torsion("Torsion", tangent)
     objects = {
-        "index_type": StandardObjectSpec("index_type", "bundle", tangent, "Default tangent-bundle abstract index type."),
+        "index_type": StandardObjectSpec(
+            "index_type", "bundle", tangent, "Default tangent-bundle abstract index type."
+        ),
         "metric": StandardObjectSpec("metric", "metric", g, "Standard symmetric metric object."),
         "epsilon": StandardObjectSpec("epsilon", "tensor", eps, "Canonical antisymmetric epsilon tensor head."),
         "symmetric_rank2": StandardObjectSpec("symmetric_rank2", "tensor", sym2, "Canonical symmetric rank-2 head."),
@@ -65,16 +66,32 @@ def _riemannian_library() -> StandardTensorLibrary:
         "ricci": StandardObjectSpec("ricci", "curvature", ric, "Standard Ricci tensor head."),
         "weyl": StandardObjectSpec("weyl", "curvature", weyl, "Standard Weyl tensor head."),
         "schouten": StandardObjectSpec("schouten", "curvature", sch, "Standard Schouten tensor head."),
-        "levi_civita_connection": StandardObjectSpec("levi_civita_connection", "connection", lc, "Metric-compatible Levi-Civita-style connection object."),
+        "levi_civita_connection": StandardObjectSpec(
+            "levi_civita_connection", "connection", lc, "Metric-compatible Levi-Civita-style connection object."
+        ),
         "torsion": StandardObjectSpec("torsion", "connection", tors, "Canonical torsion object."),
     }
     ids = {
-        "core": StandardIdentitySpec("core", "core", tuple(get_curvature_identity_library("core").identities), "Core algebraic curvature identities."),
-        "differential": StandardIdentitySpec("differential", "differential", tuple(get_curvature_identity_library("differential").identities), "Differential curvature identities."),
-        "full": StandardIdentitySpec("full", "full", tuple(get_curvature_identity_library("full").identities), "Combined curvature identity library."),
+        "core": StandardIdentitySpec(
+            "core",
+            "core",
+            tuple(get_curvature_identity_library("core").identities),
+            "Core algebraic curvature identities.",
+        ),
+        "differential": StandardIdentitySpec(
+            "differential",
+            "differential",
+            tuple(get_curvature_identity_library("differential").identities),
+            "Differential curvature identities.",
+        ),
+        "full": StandardIdentitySpec(
+            "full",
+            "full",
+            tuple(get_curvature_identity_library("full").identities),
+            "Combined curvature identity library.",
+        ),
     }
     return StandardTensorLibrary("riemannian_geometry", objects=objects, identities=ids)
-
 
 
 def _lorentzian_library() -> StandardTensorLibrary:
@@ -92,11 +109,23 @@ def _lorentzian_library() -> StandardTensorLibrary:
         "ricci": StandardObjectSpec("ricci", "curvature", ric, "Lorentzian Ricci tensor head."),
         "weyl": StandardObjectSpec("weyl", "curvature", weyl, "Lorentzian Weyl tensor head."),
         "schouten": StandardObjectSpec("schouten", "curvature", sch, "Lorentzian Schouten tensor head."),
-        "levi_civita_connection": StandardObjectSpec("levi_civita_connection", "connection", conn, "Lorentzian Levi-Civita connection object."),
+        "levi_civita_connection": StandardObjectSpec(
+            "levi_civita_connection", "connection", conn, "Lorentzian Levi-Civita connection object."
+        ),
     }
     ids = {
-        "core": StandardIdentitySpec("core", "core", tuple(get_curvature_identity_library("core").identities), "Core algebraic curvature identities."),
-        "full": StandardIdentitySpec("full", "full", tuple(get_curvature_identity_library("full").identities), "Combined Lorentzian curvature identities."),
+        "core": StandardIdentitySpec(
+            "core",
+            "core",
+            tuple(get_curvature_identity_library("core").identities),
+            "Core algebraic curvature identities.",
+        ),
+        "full": StandardIdentitySpec(
+            "full",
+            "full",
+            tuple(get_curvature_identity_library("full").identities),
+            "Combined Lorentzian curvature identities.",
+        ),
     }
     return StandardTensorLibrary("lorentzian_geometry", objects=objects, identities=ids)
 
@@ -115,9 +144,15 @@ def _symplectic_library() -> StandardTensorLibrary:
         "connection": StandardObjectSpec("connection", "connection", conn, "Symplectic connection object."),
     }
     ids = {
-        "core": StandardIdentitySpec("core", "core", tuple(get_curvature_identity_library("core").identities), "Core tensor identities reusable in symplectic workflows."),
+        "core": StandardIdentitySpec(
+            "core",
+            "core",
+            tuple(get_curvature_identity_library("core").identities),
+            "Core tensor identities reusable in symplectic workflows.",
+        ),
     }
     return StandardTensorLibrary("symplectic_geometry", objects=objects, identities=ids)
+
 
 _STANDARD_LIBRARIES = {
     "riemannian_geometry": _riemannian_library(),
@@ -130,13 +165,11 @@ def list_standard_tensor_libraries() -> tuple[str, ...]:
     return tuple(sorted(_STANDARD_LIBRARIES))
 
 
-
 def get_standard_tensor_library(name: str = "riemannian_geometry") -> StandardTensorLibrary:
     try:
         return _STANDARD_LIBRARIES[name]
     except KeyError as exc:
         raise ValueError(f"Unknown standard tensor library: {name!r}") from exc
-
 
 
 def standard_object(name: str, *, library: str = "riemannian_geometry") -> Any:
@@ -145,7 +178,6 @@ def standard_object(name: str, *, library: str = "riemannian_geometry") -> Any:
         return lib.objects[name].object
     except KeyError as exc:
         raise ValueError(f"Unknown standard object {name!r} in library {library!r}") from exc
-
 
 
 def standard_identity_library(name: str = "full", *, library: str = "riemannian_geometry"):

@@ -3,21 +3,21 @@
 The classes in this module extend the semantic kernel without depending on
 SymPy.  They model parity-aware products, Clifford gamma generators, spinor
 index families, and compact gauge-algebra declarations.  The implementation is
-intentionally structural: it gives deterministic signs and canonical forms while
+structural: it gives deterministic signs and canonical forms while
 leaving representation-specific matrix evaluation to component layers.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Iterable, Mapping, Sequence
 
-from .indices import AbstractIndex, IndexType
 from .conventions import CliffordConvention
+from .indices import AbstractIndex, IndexType
 from .manifolds import Manifold, TensorKernelError
 from .tensor_expr import TensorExpr, TensorTerm, canonicalize
 from .tensor_heads import TensorHead
-
 
 Parity = int
 
@@ -174,7 +174,9 @@ class SpinorIndexFamily:
     chirality: str | None = None
 
     @classmethod
-    def create(cls, manifold: Manifold, name: str = "S", *, dimension: int | None = None, chirality: str | None = None) -> "SpinorIndexFamily":
+    def create(
+        cls, manifold: Manifold, name: str = "S", *, dimension: int | None = None, chirality: str | None = None
+    ) -> "SpinorIndexFamily":
         return cls(IndexType(name, manifold=manifold, dimension=dimension or manifold.dimension), chirality=chirality)
 
     def indices(self, names: str) -> tuple[AbstractIndex, ...]:

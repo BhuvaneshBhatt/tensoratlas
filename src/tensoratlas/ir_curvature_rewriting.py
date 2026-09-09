@@ -1,15 +1,14 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-from .semantic_ir import TensorExpr
 from .ir_rewriting import (
     IRRewriteRule,
-    rewrite_tensor_expr,
     materialize_ir_native,
+    rewrite_tensor_expr,
 )
+from .semantic_ir import TensorExpr
 
 
 @dataclass(frozen=True)
@@ -23,7 +22,9 @@ class IRCurvatureRewriteReport:
     metadata: Mapping[str, Any] = field(default_factory=dict)
 
 
-def ir_curvature_symbol(family: str, dimension: int, *, name: str | None = None, metadata: Mapping[str, Any] | None = None) -> TensorExpr:
+def ir_curvature_symbol(
+    family: str, dimension: int, *, name: str | None = None, metadata: Mapping[str, Any] | None = None
+) -> TensorExpr:
     md = dict(metadata or {})
     md.update({"family": family, "dimension": int(dimension), "name": name or family})
     return TensorExpr(kind="curvature_symbol", metadata=md)
@@ -33,13 +34,17 @@ def ir_curvature_linear_combo(*children: TensorExpr, metadata: Mapping[str, Any]
     return TensorExpr(kind="curvature_linear_combo", children=tuple(children), metadata=dict(metadata or {}))
 
 
-def ir_curvature_contraction(child: TensorExpr, *, target_family: str, metadata: Mapping[str, Any] | None = None) -> TensorExpr:
+def ir_curvature_contraction(
+    child: TensorExpr, *, target_family: str, metadata: Mapping[str, Any] | None = None
+) -> TensorExpr:
     md = dict(metadata or {})
     md["target_family"] = target_family
     return TensorExpr(kind="curvature_contraction", children=(child,), metadata=md)
 
 
-def ir_curvature_decomposition(child: TensorExpr, *, target_family: str, metadata: Mapping[str, Any] | None = None) -> TensorExpr:
+def ir_curvature_decomposition(
+    child: TensorExpr, *, target_family: str, metadata: Mapping[str, Any] | None = None
+) -> TensorExpr:
     md = dict(metadata or {})
     md["target_family"] = target_family
     return TensorExpr(kind="curvature_decomposition", children=(child,), metadata=md)
@@ -55,7 +60,15 @@ def _ir_curvature_key(node: TensorExpr):
 
 def _normalize_curvature_ir_deep(node: TensorExpr) -> TensorExpr:
     children = tuple(_normalize_curvature_ir_deep(ch) for ch in node.children)
-    if node.kind in {"curvature_linear_combo", "contraction", "indexed_expr:add", "indexed_expr:tensor_product", "indexed_expr:mul", "scalar:add", "scalar:mul"}:
+    if node.kind in {
+        "curvature_linear_combo",
+        "contraction",
+        "indexed_expr:add",
+        "indexed_expr:tensor_product",
+        "indexed_expr:mul",
+        "scalar:add",
+        "scalar:mul",
+    }:
         children = tuple(sorted(children, key=_ir_curvature_key))
     return TensorExpr(kind=node.kind, payload=node.payload, children=children, metadata=dict(node.metadata))
 
@@ -107,7 +120,9 @@ IR_CURVATURE_RULES: tuple[IRRewriteRule, ...] = (
     IRRewriteRule("ir_rewrite_riemann_to_ricci_contraction", 140, {"orientation": "lower_rank", "terminating": True}),
     IRRewriteRule("ir_rewrite_ricci_to_scalar_contraction", 130, {"orientation": "lower_rank", "terminating": True}),
     IRRewriteRule("ir_rewrite_ricci_to_einstein_decomposition", 120, {"orientation": "decompose", "terminating": True}),
-    IRRewriteRule("ir_rewrite_riemann_to_weyl_ricci_scalar_decomposition", 110, {"orientation": "decompose", "terminating": True}),
+    IRRewriteRule(
+        "ir_rewrite_riemann_to_weyl_ricci_scalar_decomposition", 110, {"orientation": "decompose", "terminating": True}
+    ),
     IRRewriteRule("ir_rewrite_curvature_singleton_combo", 100, {"orientation": "simplify", "terminating": True}),
 )
 
@@ -135,7 +150,9 @@ def _rewrite_ir_curvature_recursive(node: TensorExpr):
         new_ch, applied = _rewrite_ir_curvature_recursive(ch)
         rewritten_children.append(new_ch)
         applied_all.extend(applied)
-    node = TensorExpr(kind=node.kind, payload=node.payload, children=tuple(rewritten_children), metadata=dict(node.metadata))
+    node = TensorExpr(
+        kind=node.kind, payload=node.payload, children=tuple(rewritten_children), metadata=dict(node.metadata)
+    )
     node = _normalize_curvature_ir_deep(node)
     changed = True
     while changed:
@@ -156,7 +173,9 @@ def compile_curvature_symbol_to_ir(obj: Any) -> TensorExpr:
     name = getattr(obj, "name", None)
     if fam is not None and dim is not None:
         return ir_curvature_symbol(str(fam), int(dim), name=name)
-    raise TypeError("Expected a TensorExpr curvature object or a curvature-like object with family/dimension attributes.")
+    raise TypeError(
+        "Expected a TensorExpr curvature object or a curvature-like object with family/dimension attributes."
+    )
 
 
 def execute_ir_curvature_rewriting(obj: Any) -> IRCurvatureRewriteReport:

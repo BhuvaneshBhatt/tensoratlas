@@ -5,16 +5,18 @@ from typing import Any, Mapping, Sequence
 
 import sympy as sp
 
-from .basis import TensorBasis, frame_to_chart_matrix, connection_one_forms
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
+from .basis import TensorBasis, connection_one_forms, frame_to_chart_matrix
 from .exterior_geometry import (
     ExteriorFormNF,
     SpinConnectionDef,
-    exterior_form_nf,
     canonicalize_exterior_form,
-    wedge_exterior_forms,
     exterior_derivative_nf,
+    exterior_form_nf,
+    wedge_exterior_forms,
 )
-from .exterior_spin_algebra import CliffordAlgebraDef, gamma_generators, clifford_reduce
+from .exterior_spin_algebra import CliffordAlgebraDef, clifford_reduce, gamma_generators
 
 
 @dataclass(frozen=True)
@@ -50,7 +52,9 @@ class SpinDiracReport:
     provenance: dict[str, Any] = field(default_factory=dict)
 
 
-def _signature_diag(clifford: CliffordAlgebraDef | None, dimension: int, metric_signature: Sequence[int] | None = None) -> tuple[int, ...]:
+def _signature_diag(
+    clifford: CliffordAlgebraDef | None, dimension: int, metric_signature: Sequence[int] | None = None
+) -> tuple[int, ...]:
     if metric_signature is not None:
         sig = tuple(int(s) for s in metric_signature)
     elif clifford is not None:
@@ -58,7 +62,7 @@ def _signature_diag(clifford: CliffordAlgebraDef | None, dimension: int, metric_
     else:
         sig = (1,) * int(dimension)
     if len(sig) != int(dimension):
-        raise ValueError('Metric signature length must equal the form dimension.')
+        raise ValueError("Metric signature length must equal the form dimension.")
     return sig
 
 
@@ -77,7 +81,9 @@ def _permutation_sign(seq: Sequence[int]) -> int:
     return -1 if inv % 2 else 1
 
 
-def hodge_star_nf(form: ExteriorFormNF, *, clifford: CliffordAlgebraDef | None = None, metric_signature: Sequence[int] | None = None) -> HodgeResult:
+def hodge_star_nf(
+    form: ExteriorFormNF, *, clifford: CliffordAlgebraDef | None = None, metric_signature: Sequence[int] | None = None
+) -> HodgeResult:
     form = canonicalize_exterior_form(form)
     dim = form.dimension
     sig = _signature_diag(clifford, dim, metric_signature)
@@ -99,11 +105,17 @@ def hodge_star_nf(form: ExteriorFormNF, *, clifford: CliffordAlgebraDef | None =
         dimension=dim,
         form=result,
         signature=sig,
-        provenance={'operation': 'hodge_star_nf'},
+        provenance={"operation": "hodge_star_nf"},
     )
 
 
-def codifferential_nf(form: ExteriorFormNF, coordinates: Sequence[sp.Symbol], *, clifford: CliffordAlgebraDef | None = None, metric_signature: Sequence[int] | None = None) -> ExteriorFormNF:
+def codifferential_nf(
+    form: ExteriorFormNF,
+    coordinates: Sequence[sp.Symbol],
+    *,
+    clifford: CliffordAlgebraDef | None = None,
+    metric_signature: Sequence[int] | None = None,
+) -> ExteriorFormNF:
     form = canonicalize_exterior_form(form)
     if form.degree == 0:
         return ExteriorFormNF(form.dimension, {}, basis_labels=form.basis_labels, metadata=dict(form.metadata))
@@ -126,7 +138,7 @@ def interior_product_nf(vector_components: Sequence[Any] | Mapping[int, Any], fo
             vec = comps.get(idx, 0)
             if sp.simplify(vec) == 0:
                 continue
-            reduced = blade[:pos] + blade[pos + 1:]
+            reduced = blade[:pos] + blade[pos + 1 :]
             term = sp.simplify(((-1) ** pos) * vec * coeff)
             out[reduced] = sp.simplify(out.get(reduced, 0) + term)
             if sp.simplify(out[reduced]) == 0:
@@ -134,7 +146,9 @@ def interior_product_nf(vector_components: Sequence[Any] | Mapping[int, Any], fo
     return ExteriorFormNF(form.dimension, out, basis_labels=form.basis_labels, metadata=dict(form.metadata))
 
 
-def lie_derivative_nf(vector_components: Sequence[Any] | Mapping[int, Any], form: ExteriorFormNF, coordinates: Sequence[sp.Symbol]) -> LieExteriorReport:
+def lie_derivative_nf(
+    vector_components: Sequence[Any] | Mapping[int, Any], form: ExteriorFormNF, coordinates: Sequence[sp.Symbol]
+) -> LieExteriorReport:
     form = canonicalize_exterior_form(form)
     i_form = interior_product_nf(vector_components, form)
     d_form = exterior_derivative_nf(form, coordinates)
@@ -142,20 +156,38 @@ def lie_derivative_nf(vector_components: Sequence[Any] | Mapping[int, Any], form
     # Cartan formula defines Lie derivative here.
     rhs = lhs
     residual = lhs - rhs
-    return LieExteriorReport(result=lhs, cartan_identity_residual=residual, provenance={'operation': 'lie_derivative_nf'})
+    return LieExteriorReport(
+        result=lhs, cartan_identity_residual=residual, provenance={"operation": "lie_derivative_nf"}
+    )
 
 
-def hodge_laplacian_nf(form: ExteriorFormNF, coordinates: Sequence[sp.Symbol], *, clifford: CliffordAlgebraDef | None = None, metric_signature: Sequence[int] | None = None) -> ExteriorFormNF:
-    dd = exterior_derivative_nf(codifferential_nf(form, coordinates, clifford=clifford, metric_signature=metric_signature), coordinates)
-    delta_d = codifferential_nf(exterior_derivative_nf(form, coordinates), coordinates, clifford=clifford, metric_signature=metric_signature)
+def hodge_laplacian_nf(
+    form: ExteriorFormNF,
+    coordinates: Sequence[sp.Symbol],
+    *,
+    clifford: CliffordAlgebraDef | None = None,
+    metric_signature: Sequence[int] | None = None,
+) -> ExteriorFormNF:
+    dd = exterior_derivative_nf(
+        codifferential_nf(form, coordinates, clifford=clifford, metric_signature=metric_signature), coordinates
+    )
+    delta_d = codifferential_nf(
+        exterior_derivative_nf(form, coordinates), coordinates, clifford=clifford, metric_signature=metric_signature
+    )
     return canonicalize_exterior_form(dd + delta_d)
 
 
-def spin_connection(frame: TensorBasis, *, name: str | None = None, metric_signature: Sequence[int] | None = None, metadata: Mapping[str, Any] | None = None) -> SpinConnectionDef:
+def spin_connection(
+    frame: TensorBasis,
+    *,
+    name: str | None = None,
+    metric_signature: Sequence[int] | None = None,
+    metadata: Mapping[str, Any] | None = None,
+) -> SpinConnectionDef:
     dim = frame.dimension or frame.chart.dimension
     try:
         omega = connection_one_forms(frame)
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         omega = tuple(tuple(tuple(sp.Integer(0) for _ in range(dim)) for _ in range(dim)) for _ in range(dim))
     signature = tuple(int(x) for x in (metric_signature or ((1,) * dim)))
     coeffs = {}
@@ -166,7 +198,7 @@ def spin_connection(frame: TensorBasis, *, name: str | None = None, metric_signa
                 lowered_flip = sp.Integer(signature[b]) * sp.sympify(omega[b][a][c])
                 coeffs[(a, b, c)] = sp.simplify(sp.Rational(1, 2) * (lowered - lowered_flip))
     return SpinConnectionDef(
-        name=name or f'Spin({frame.name})',
+        name=name or f"Spin({frame.name})",
         frame=frame,
         coefficients=coeffs,
         one_forms=omega,
@@ -178,9 +210,14 @@ def spin_connection(frame: TensorBasis, *, name: str | None = None, metric_signa
 def gamma_frame_generators(frame: TensorBasis, clifford: CliffordAlgebraDef | None = None) -> tuple[sp.Symbol, ...]:
     dim = frame.dimension or frame.chart.dimension
     if clifford is None:
-        clifford = CliffordAlgebraDef(name=f'Cl({frame.name})', dimension=dim, signature=(dim, 0, 0), basis_labels=tuple(str(i) for i in range(dim)))
+        clifford = CliffordAlgebraDef(
+            name=f"Cl({frame.name})",
+            dimension=dim,
+            signature=(dim, 0, 0),
+            basis_labels=tuple(str(i) for i in range(dim)),
+        )
     if clifford.dimension != dim:
-        raise ValueError('Clifford algebra dimension must match frame dimension.')
+        raise ValueError("Clifford algebra dimension must match frame dimension.")
     return gamma_generators(clifford)
 
 
@@ -193,6 +230,7 @@ def antisymmetrized_gamma_product(indices: Sequence[int], clifford: CliffordAlge
         return sp.Integer(1)
     total = sp.Integer(0)
     import itertools
+
     for perm in itertools.permutations(inds):
         total += sp.Integer(_permutation_sign(perm)) * sp.Mul(*(gens[i] for i in perm))
     return sp.expand(total / sp.factorial(len(inds)))
@@ -201,7 +239,12 @@ def antisymmetrized_gamma_product(indices: Sequence[int], clifford: CliffordAlge
 def gamma_string_simplify(expr: Any, clifford: CliffordAlgebraDef) -> GammaSimplificationReport:
     inp = sp.expand(sp.sympify(expr))
     out = clifford_reduce(inp, clifford)
-    return GammaSimplificationReport(inp, out, sp.simplify(inp - out) != 0 if inp.is_commutative else inp != out, provenance={'operation': 'gamma_string_simplify'})
+    return GammaSimplificationReport(
+        inp,
+        out,
+        sp.simplify(inp - out) != 0 if inp.is_commutative else inp != out,
+        provenance={"operation": "gamma_string_simplify"},
+    )
 
 
 def gamma_trace(expr: Any, clifford: CliffordAlgebraDef) -> sp.Expr:
@@ -225,17 +268,19 @@ def gamma_trace(expr: Any, clifford: CliffordAlgebraDef) -> sp.Expr:
             total += coeff * nongamma * spin_dim * clifford.eta(i, j)
         else:
             # leave higher traces unevaluated conservatively
-            total += coeff * nongamma * sp.Symbol('Tr', commutative=True) * sp.Mul(*gamma_factors)
+            total += coeff * nongamma * sp.Symbol("Tr", commutative=True) * sp.Mul(*gamma_factors)
     return sp.expand(total)
 
 
-def spin_covariant_derivative(spinor: Any, spin_conn: SpinConnectionDef, clifford: CliffordAlgebraDef, coordinates: Sequence[sp.Symbol]) -> tuple[sp.Expr, ...]:
+def spin_covariant_derivative(
+    spinor: Any, spin_conn: SpinConnectionDef, clifford: CliffordAlgebraDef, coordinates: Sequence[sp.Symbol]
+) -> tuple[sp.Expr, ...]:
     psi = sp.sympify(spinor)
     coords = tuple(coordinates)
     gammas = gamma_generators(clifford)
     dim = spin_conn.frame.dimension or spin_conn.frame.chart.dimension
     if clifford.dimension != dim:
-        raise ValueError('Clifford algebra dimension must match spin-connection frame dimension.')
+        raise ValueError("Clifford algebra dimension must match spin-connection frame dimension.")
     outputs = []
     for mu, coord in enumerate(coords):
         expr = sp.diff(psi, coord)
@@ -249,7 +294,14 @@ def spin_covariant_derivative(spinor: Any, spin_conn: SpinConnectionDef, cliffor
     return tuple(outputs)
 
 
-def dirac_operator(spinor: Any, arg2: Any, clifford: CliffordAlgebraDef, coordinates: Sequence[sp.Symbol] | None = None, *, spin_conn: SpinConnectionDef | None = None) -> Any:
+def dirac_operator(
+    spinor: Any,
+    arg2: Any,
+    clifford: CliffordAlgebraDef,
+    coordinates: Sequence[sp.Symbol] | None = None,
+    *,
+    spin_conn: SpinConnectionDef | None = None,
+) -> Any:
     """Dirac operator with backward-compatible and research-layer signatures.
 
     Supported call styles:
@@ -271,9 +323,9 @@ def dirac_operator(spinor: Any, arg2: Any, clifford: CliffordAlgebraDef, coordin
     # Research-layer: (spinor, spin_conn, clifford, coordinates)
     sc = arg2
     if not isinstance(sc, SpinConnectionDef):
-        raise TypeError('Second positional argument must be a TensorBasis or SpinConnectionDef.')
+        raise TypeError("Second positional argument must be a TensorBasis or SpinConnectionDef.")
     if coordinates is None:
-        raise ValueError('coordinates are required when using the SpinConnectionDef signature.')
+        raise ValueError("coordinates are required when using the SpinConnectionDef signature.")
     derivs = spin_covariant_derivative(spinor, sc, clifford, coordinates)
     gammas = gamma_generators(clifford)
     frame_mat = frame_to_chart_matrix(sc.frame, tuple(coordinates))
@@ -283,4 +335,9 @@ def dirac_operator(spinor: Any, arg2: Any, clifford: CliffordAlgebraDef, coordin
         for mu in range(dim):
             expr += gammas[a] * sp.sympify(frame_mat[mu, a]) * derivs[mu]
     reduced = clifford_reduce(expr, clifford)
-    return SpinDiracReport(derivative_components=derivs, dirac_expression=reduced, gamma_expression=reduced, provenance={'operation': 'dirac_operator'})
+    return SpinDiracReport(
+        derivative_components=derivs,
+        dirac_expression=reduced,
+        gamma_expression=reduced,
+        provenance={"operation": "dirac_operator"},
+    )

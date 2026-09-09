@@ -6,10 +6,11 @@ from typing import Any, Callable, Iterable
 
 import sympy as sp
 
-from .curvature import christoffel_symbols
-from .metrics import MetricModel, metric_data, simplifier
 from tensoratlas.errors import TensorShapeError
 from tensoratlas.validation import check_indices
+
+from .curvature import christoffel_symbols
+from .metrics import MetricModel, metric_data, simplifier
 
 
 def geodesic_equations(
@@ -30,9 +31,7 @@ def geodesic_equations(
     for upper in range(dim):
         expr = sp.diff(funcs[upper], lam, 2)
         expr += sum(
-            gamma[upper][first][second].subs(subs)
-            * sp.diff(funcs[first], lam)
-            * sp.diff(funcs[second], lam)
+            gamma[upper][first][second].subs(subs) * sp.diff(funcs[first], lam) * sp.diff(funcs[second], lam)
             for first in range(dim)
             for second in range(dim)
         )

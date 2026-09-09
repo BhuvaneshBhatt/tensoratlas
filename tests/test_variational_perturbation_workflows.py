@@ -2,6 +2,7 @@ from fractions import Fraction
 
 from tensoratlas.core import (
     Manifold,
+    PerturbationRule,
     TensorHead,
     covariant_derivative,
     euler_lagrange_expression,
@@ -9,7 +10,6 @@ from tensoratlas.core import (
     inverse_metric_variation,
     metric_density_variation,
     perturbative_expand,
-    PerturbationRule,
     variation_head,
     vary,
 )
@@ -35,7 +35,12 @@ def test_variation_uses_product_rule_only_for_requested_heads():
 
 
 def test_inverse_metric_variation_formula_is_structural():
-    tangent, a, b, _, = _setup()
+    (
+        tangent,
+        a,
+        b,
+        _,
+    ) = _setup()
     g = TensorHead.metric("g", tangent)
     ginv = TensorHead.inverse_metric("ginv", tangent)
     dg = variation_head(g)

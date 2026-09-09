@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -6,9 +5,11 @@ from typing import Any, Iterable, Mapping, Sequence
 
 import sympy as sp
 
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
 from .exterior_geometry import ExteriorFormNF, canonicalize_exterior_form, exterior_derivative_nf
-from .semantic_core import compile_semantic_node, normalize_semantic_node, materialize_semantic_node, semantic_execute
 from .geometry_components import ComponentTensorField
+from .semantic_core import compile_semantic_node, materialize_semantic_node, normalize_semantic_node, semantic_execute
 
 
 @dataclass(frozen=True)
@@ -95,7 +96,7 @@ def _safe_term_key(term: Any) -> tuple[Any, ...]:
         return ("IndexedTensorExpr", op, tuple(_safe_term_key(a) for a in getattr(term, "args", ())))
     try:
         return ("repr", sp.srepr(sp.sympify(term)))
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         return ("repr", repr(term))
 
 
@@ -202,7 +203,9 @@ def general_multi_term_tensor_identity_engine(expr_or_terms: Any) -> ReducedMult
 def general_multi_term_identity_equivalent(left: Any, right: Any) -> bool:
     lred = general_multi_term_tensor_identity_engine(left)
     rred = general_multi_term_tensor_identity_engine(right)
-    if lred.metadata.get("bianchi_signature") is not None and lred.metadata.get("bianchi_signature") == rred.metadata.get("bianchi_signature"):
+    if lred.metadata.get("bianchi_signature") is not None and lred.metadata.get(
+        "bianchi_signature"
+    ) == rred.metadata.get("bianchi_signature"):
         return True
     if len(lred.terms) != len(rred.terms):
         return False
@@ -229,7 +232,9 @@ def semantic_core_native_execute(obj: Any, *, subsystem: str = "generic") -> Sem
     )
 
 
-def semantic_core_native_execute_many(objs: Iterable[Any], *, subsystem: str = "generic") -> tuple[SemanticSubsystemExecutionReport, ...]:
+def semantic_core_native_execute_many(
+    objs: Iterable[Any], *, subsystem: str = "generic"
+) -> tuple[SemanticSubsystemExecutionReport, ...]:
     return tuple(semantic_core_native_execute(obj, subsystem=subsystem) for obj in objs)
 
 
@@ -280,14 +285,20 @@ def advanced_frame_metric_hodge(form: ExteriorFormNF, context: EnhancedFrameGeom
         sign = -1 if inv_count % 2 else 1
         weight = _minor_det(g.inv(), I, I) * sp.sqrt(sp.Abs(detg))
         coeffs[J] = sp.simplify(coeffs.get(J, 0) + context.orientation_sign * sign * weight * coeff)
-    return canonicalize_exterior_form(ExteriorFormNF(context.dimension, coeffs, basis_labels=labels, metadata=dict(form.metadata)))
+    return canonicalize_exterior_form(
+        ExteriorFormNF(context.dimension, coeffs, basis_labels=labels, metadata=dict(form.metadata))
+    )
 
 
-def advanced_frame_metric_codifferential(form: ExteriorFormNF, context: EnhancedFrameGeometryContext, *, coordinates: tuple[Any, ...] | None = None) -> ExteriorFormNF:
+def advanced_frame_metric_codifferential(
+    form: ExteriorFormNF, context: EnhancedFrameGeometryContext, *, coordinates: tuple[Any, ...] | None = None
+) -> ExteriorFormNF:
     coords = coordinates or tuple(sp.Symbol(f"x{i}") for i in range(context.dimension))
     star1 = advanced_frame_metric_hodge(form, context)
     d_star = exterior_derivative_nf(star1, coords)
     star2 = advanced_frame_metric_hodge(d_star, context)
     sign = (-1) ** (context.dimension * form.degree + context.dimension + 1)
     coeffs = {k: sp.simplify(sign * v) for k, v in star2.terms.items()}
-    return canonicalize_exterior_form(ExteriorFormNF(context.dimension, coeffs, basis_labels=star2.basis_labels, metadata=dict(form.metadata)))
+    return canonicalize_exterior_form(
+        ExteriorFormNF(context.dimension, coeffs, basis_labels=star2.basis_labels, metadata=dict(form.metadata))
+    )

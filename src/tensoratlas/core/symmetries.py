@@ -1,4 +1,5 @@
 """Slot-symmetry descriptors for the semantic tensor kernel."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass

@@ -6,7 +6,7 @@ from typing import Any, Mapping, Sequence
 
 import sympy as sp
 
-from .semantic_ir import TensorExpr, ir_node, scalar_ir, symbol_ir, gamma_object_ir, canonical_ir_key, to_tensor_expr
+from .semantic_ir import TensorExpr, canonical_ir_key, gamma_object_ir, ir_node, scalar_ir, symbol_ir, to_tensor_expr
 
 
 def _degree(expr: TensorExpr) -> int:
@@ -118,7 +118,9 @@ def canonicalize_wedge(expr: TensorExpr) -> TensorExpr:
 
 
 def wedge_forms(*forms: Any) -> TensorExpr:
-    return canonicalize_wedge(ir_node("form:wedge", *(to_tensor_expr(f) for f in forms), provenance={"origin": "wedge"}))
+    return canonicalize_wedge(
+        ir_node("form:wedge", *(to_tensor_expr(f) for f in forms), provenance={"origin": "wedge"})
+    )
 
 
 @dataclass(frozen=True)
@@ -155,16 +157,28 @@ def hodge_star_form(expr: Any, *, policy: FrameCalculusPolicy) -> TensorExpr:
     sign = _permutation_parity(combined) * policy.orientation_sign
     # Pseudo-Riemannian Hodge: include one metric-sign factor for each timelike basis vector in the input slot.
     if policy.signature is not None:
-        label_to_sign = {all_labels[i]: int(policy.signature[i]) for i in range(min(policy.dimension, len(policy.signature)))}
+        label_to_sign = {
+            all_labels[i]: int(policy.signature[i]) for i in range(min(policy.dimension, len(policy.signature)))
+        }
         for label in labels:
             sign *= label_to_sign.get(label, 1)
     result = wedge_forms(*(basis_one_form(l, frame=policy.coframe) for l in complement)) if complement else scalar_ir(1)
-    return result.with_metadata(coefficient=sp.simplify(sign * sp.sympify(result.metadata.get("coefficient", 1))), hodge_dual_of=canonical_ir_key(expr), degree=policy.dimension - degree)
+    return result.with_metadata(
+        coefficient=sp.simplify(sign * sp.sympify(result.metadata.get("coefficient", 1))),
+        hodge_dual_of=canonical_ir_key(expr),
+        degree=policy.dimension - degree,
+    )
 
 
 def exterior_covariant_derivative(expr: Any, *, connection: str = "CD") -> TensorExpr:
     expr = to_tensor_expr(expr)
-    return ir_node("form:exterior_covariant_derivative", expr, connection=connection, degree=_degree(expr) + 1, provenance={"origin": "exterior_covariant_derivative"})
+    return ir_node(
+        "form:exterior_covariant_derivative",
+        expr,
+        connection=connection,
+        degree=_degree(expr) + 1,
+        provenance={"origin": "exterior_covariant_derivative"},
+    )
 
 
 def frame_vector(label: Any, *, frame: str = "e") -> TensorExpr:
@@ -180,7 +194,7 @@ def frame_to_coframe(expr: Any, *, frame: str = "e", coframe: str = "theta") -> 
     if expr.kind == "frame:vector":
         label = str(expr.payload)
         if label.startswith(frame):
-            label = label[len(frame):]
+            label = label[len(frame) :]
         return coframe_one_form(label, coframe=coframe).with_metadata(converted_from="frame")
     return ir_node("frame:to_coframe", expr, frame=frame, coframe=coframe, provenance={"origin": "frame_conversion"})
 
@@ -190,45 +204,106 @@ def coframe_to_frame(expr: Any, *, frame: str = "e", coframe: str = "theta") -> 
     if expr.kind == "form:basis":
         label = str(expr.payload)
         if label.startswith(coframe):
-            label = label[len(coframe):]
+            label = label[len(coframe) :]
         return frame_vector(label, frame=frame).with_metadata(converted_from="coframe")
     return ir_node("coframe:to_frame", expr, frame=frame, coframe=coframe, provenance={"origin": "frame_conversion"})
 
 
 def connection_one_form(connection: str, upper: Any, lower: Any, *, coframe: str = "theta") -> TensorExpr:
-    return ir_node("connection:one_form", payload=str(connection), upper=str(upper), lower=str(lower), degree=1, coframe=coframe, provenance={"origin": "connection_one_form"})
+    return ir_node(
+        "connection:one_form",
+        payload=str(connection),
+        upper=str(upper),
+        lower=str(lower),
+        degree=1,
+        coframe=coframe,
+        provenance={"origin": "connection_one_form"},
+    )
 
 
-def spin_connection_one_form(name: str = "omega", *, upper: Any = "a", lower: Any = "b", coframe: str = "theta") -> TensorExpr:
-    return ir_node("spin:connection_one_form", payload=str(name), upper=str(upper), lower=str(lower), degree=1, coframe=coframe, antisymmetric_pair=(str(upper), str(lower)), provenance={"origin": "spin_connection"})
+def spin_connection_one_form(
+    name: str = "omega", *, upper: Any = "a", lower: Any = "b", coframe: str = "theta"
+) -> TensorExpr:
+    return ir_node(
+        "spin:connection_one_form",
+        payload=str(name),
+        upper=str(upper),
+        lower=str(lower),
+        degree=1,
+        coframe=coframe,
+        antisymmetric_pair=(str(upper), str(lower)),
+        provenance={"origin": "spin_connection"},
+    )
 
 
 def torsion_two_form(connection: str, index: Any, *, coframe: str = "theta") -> TensorExpr:
-    return ir_node("torsion:two_form", payload=str(connection), index=str(index), degree=2, coframe=coframe, provenance={"origin": "torsion_two_form"})
+    return ir_node(
+        "torsion:two_form",
+        payload=str(connection),
+        index=str(index),
+        degree=2,
+        coframe=coframe,
+        provenance={"origin": "torsion_two_form"},
+    )
 
 
 def curvature_two_form(connection: str, upper: Any, lower: Any, *, coframe: str = "theta") -> TensorExpr:
-    return ir_node("curvature:two_form", payload=str(connection), upper=str(upper), lower=str(lower), degree=2, coframe=coframe, provenance={"origin": "curvature_two_form"})
+    return ir_node(
+        "curvature:two_form",
+        payload=str(connection),
+        upper=str(upper),
+        lower=str(lower),
+        degree=2,
+        coframe=coframe,
+        provenance={"origin": "curvature_two_form"},
+    )
 
 
 def first_cartan_structure_equation(index: Any, *, connection: str = "omega", coframe: str = "theta") -> TensorExpr:
     theta = coframe_one_form(index, coframe=coframe)
     terms = [exterior_covariant_derivative(theta, connection="d")]
     for j in (0, 1):
-        terms.append(wedge_forms(connection_one_form(connection, index, j, coframe=coframe), coframe_one_form(j, coframe=coframe)))
-    return ir_node("cartan:first_structure_equation", *terms, equals=torsion_two_form(connection, index, coframe=coframe), provenance={"origin": "cartan"})
+        terms.append(
+            wedge_forms(
+                connection_one_form(connection, index, j, coframe=coframe), coframe_one_form(j, coframe=coframe)
+            )
+        )
+    return ir_node(
+        "cartan:first_structure_equation",
+        *terms,
+        equals=torsion_two_form(connection, index, coframe=coframe),
+        provenance={"origin": "cartan"},
+    )
 
 
-def second_cartan_structure_equation(upper: Any, lower: Any, *, connection: str = "omega", coframe: str = "theta") -> TensorExpr:
+def second_cartan_structure_equation(
+    upper: Any, lower: Any, *, connection: str = "omega", coframe: str = "theta"
+) -> TensorExpr:
     omega = connection_one_form(connection, upper, lower, coframe=coframe)
     terms = [exterior_covariant_derivative(omega, connection="d")]
     for j in (0, 1):
-        terms.append(wedge_forms(connection_one_form(connection, upper, j, coframe=coframe), connection_one_form(connection, j, lower, coframe=coframe)))
-    return ir_node("cartan:second_structure_equation", *terms, equals=curvature_two_form(connection, upper, lower, coframe=coframe), provenance={"origin": "cartan"})
+        terms.append(
+            wedge_forms(
+                connection_one_form(connection, upper, j, coframe=coframe),
+                connection_one_form(connection, j, lower, coframe=coframe),
+            )
+        )
+    return ir_node(
+        "cartan:second_structure_equation",
+        *terms,
+        equals=curvature_two_form(connection, upper, lower, coframe=coframe),
+        provenance={"origin": "cartan"},
+    )
 
 
 def gamma_product(*gammas: Any, dimension: int | None = None, signature: Any = None) -> TensorExpr:
-    return ir_node("gamma:product", *(to_tensor_expr(g) for g in gammas), dimension=dimension, signature=signature, provenance={"origin": "gamma_product"})
+    return ir_node(
+        "gamma:product",
+        *(to_tensor_expr(g) for g in gammas),
+        dimension=dimension,
+        signature=signature,
+        provenance={"origin": "gamma_product"},
+    )
 
 
 def simplify_gamma_product(expr: Any, *, metric: str = "g") -> TensorExpr:
@@ -247,37 +322,89 @@ def simplify_gamma_product(expr: Any, *, metric: str = "g") -> TensorExpr:
                 a = tuple(current.metadata.get("indices", ()))
                 b = tuple(nxt.metadata.get("indices", ()))
                 if a and b and a[0] == b[0]:
-                    contractions.append(ir_node("metric:trace", payload=metric, index=a[0], provenance={"origin": "clifford_simplification"}))
+                    contractions.append(
+                        ir_node(
+                            "metric:trace", payload=metric, index=a[0], provenance={"origin": "clifford_simplification"}
+                        )
+                    )
                     i += 2
                     continue
         out.append(current)
         i += 1
     if not out and len(contractions) == 1:
         return contractions[0]
-    return ir_node("gamma:product", *(tuple(out) + tuple(contractions)), simplified=True, metric=metric, provenance={"origin": "clifford_simplification"})
+    return ir_node(
+        "gamma:product",
+        *(tuple(out) + tuple(contractions)),
+        simplified=True,
+        metric=metric,
+        provenance={"origin": "clifford_simplification"},
+    )
 
 
-def gamma_anticommutator_expr(index_a: Any, index_b: Any, *, metric: str = "g", dimension: int | None = None, signature: Any = None) -> TensorExpr:
+def gamma_anticommutator_expr(
+    index_a: Any, index_b: Any, *, metric: str = "g", dimension: int | None = None, signature: Any = None
+) -> TensorExpr:
     ga = gamma_object_ir("gamma", indices=(index_a,), dimension=dimension, signature=signature)
     gb = gamma_object_ir("gamma", indices=(index_b,), dimension=dimension, signature=signature)
-    return ir_node("gamma:anticommutator", ga, gb, equals=ir_node("metric:component", payload=metric, indices=(index_a, index_b), coefficient=2), provenance={"origin": "clifford_relation"})
+    return ir_node(
+        "gamma:anticommutator",
+        ga,
+        gb,
+        equals=ir_node("metric:component", payload=metric, indices=(index_a, index_b), coefficient=2),
+        provenance={"origin": "clifford_relation"},
+    )
 
 
-def dirac_operator_expr(spinor: Any, *, gamma_indices: Sequence[Any] = ("a",), connection: str = "spinCD", dimension: int | None = None, signature: Any = None) -> TensorExpr:
-    spinor_expr = to_tensor_expr(spinor) if not isinstance(spinor, str) else ir_node("spinor:field", payload=spinor, provenance={"origin": "spinor"})
+def dirac_operator_expr(
+    spinor: Any,
+    *,
+    gamma_indices: Sequence[Any] = ("a",),
+    connection: str = "spinCD",
+    dimension: int | None = None,
+    signature: Any = None,
+) -> TensorExpr:
+    spinor_expr = (
+        to_tensor_expr(spinor)
+        if not isinstance(spinor, str)
+        else ir_node("spinor:field", payload=spinor, provenance={"origin": "spinor"})
+    )
     terms = []
     for idx in gamma_indices:
         gamma = gamma_object_ir("gamma", indices=(idx,), dimension=dimension, signature=signature)
-        deriv = ir_node("spin:covariant_derivative", spinor_expr, index=idx, connection=connection, provenance={"origin": "dirac_operator"})
+        deriv = ir_node(
+            "spin:covariant_derivative",
+            spinor_expr,
+            index=idx,
+            connection=connection,
+            provenance={"origin": "dirac_operator"},
+        )
         terms.append(ir_node("mul", gamma, deriv, provenance={"origin": "dirac_operator"}))
-    return ir_node("dirac:operator", *terms, connection=connection, dimension=dimension, signature=signature, provenance={"origin": "dirac_operator"})
+    return ir_node(
+        "dirac:operator",
+        *terms,
+        connection=connection,
+        dimension=dimension,
+        signature=signature,
+        provenance={"origin": "dirac_operator"},
+    )
 
 
 def lichnerowicz_example(spinor: str = "psi", *, scalar_curvature: str = "R", connection: str = "spinCD") -> TensorExpr:
     psi = ir_node("spinor:field", payload=spinor, provenance={"origin": "spinor"})
     lap = ir_node("spin:laplacian", psi, connection=connection, provenance={"origin": "dirac_example"})
-    curv = ir_node("mul", scalar_ir(sp.Rational(1, 4)), ir_node("curvature:scalar_action", psi, payload=scalar_curvature, provenance={"origin": "dirac_example"}))
-    return ir_node("dirac:lichnerowicz", lap, curv, identity="D^2 psi = nabla^*nabla psi + R psi/4", provenance={"origin": "dirac_example"})
+    curv = ir_node(
+        "mul",
+        scalar_ir(sp.Rational(1, 4)),
+        ir_node("curvature:scalar_action", psi, payload=scalar_curvature, provenance={"origin": "dirac_example"}),
+    )
+    return ir_node(
+        "dirac:lichnerowicz",
+        lap,
+        curv,
+        identity="D^2 psi = nabla^*nabla psi + R psi/4",
+        provenance={"origin": "dirac_example"},
+    )
 
 
 __all__ = [

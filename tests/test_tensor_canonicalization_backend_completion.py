@@ -12,8 +12,8 @@ from tensoratlas.core import (
     canonicalize_tensor_term,
     compare_encoded_canonicalization_to_oracle,
     encode_tensor_monomial,
-    select_canonicalization_base,
     schreier_sims,
+    select_canonicalization_base,
 )
 
 
@@ -27,7 +27,7 @@ def test_signed_identity_membership_is_preserved_by_stabilizer_chain():
     group = PermutationGroup(2, (neg_identity,))
     chain = schreier_sims(group)
 
-    assert chain.signed_identity_available
+    assert chain.signed_identity
     assert chain.contains(neg_identity)
     assert not chain.contains(Permutation.transposition(2, 0, 1))
 

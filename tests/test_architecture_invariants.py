@@ -3,18 +3,18 @@ import warnings
 import sympy as sp
 
 from tensoratlas import (
-    PossibleZeroQWarning,
     IndexedNormalizationConfig,
+    PossibleZeroQWarning,
+    TensorObject,
     cache_stats,
     clear_all_caches,
     coordinate_chart,
     indexed,
-    indices,
     indexed_equal,
+    indices,
     normalize_indexed_expression,
     possibly_zero,
     tensor_product,
-    TensorObject,
     to_indexed_tensor_form,
 )
 from tensoratlas.tensor_algebra import metric_tensor

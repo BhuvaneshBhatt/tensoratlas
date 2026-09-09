@@ -1,24 +1,24 @@
 import sympy as sp
 
 from tensoratlas import (
-    coordinate_chart,
-    coordinate_map,
-    transform_coordinates,
     TensorField,
     TensorObject,
+    coordinate_chart,
+    coordinate_map,
     diagonal_tensor,
+    indexed,
+    indices,
+    tensor_array,
     tensor_contract,
     tensor_dimensions,
+    tensor_element,
+    tensor_graph,
+    tensor_product,
     tensor_q,
     tensor_rank,
     tensor_symmetry,
     tensor_trace,
-    tensor_array,
-    tensor_element,
-    tensor_graph,
-    tensor_product,
-    indexed,
-    indices,
+    transform_coordinates,
 )
 from tensoratlas.normal_forms import tnf_build_array
 
@@ -29,6 +29,7 @@ def test_tensor_dimensions_rank_and_q_for_tensorfield_and_scalar():
     tensor = TensorField(chart, arr, "ll")
     scalar = sp.Symbol("f")
     from tensoratlas import ScalarField
+
     scalar_field = ScalarField(chart, scalar)
     assert tensor_q(tensor) is True
     assert tensor_dimensions(tensor) == (3, 3)
@@ -104,28 +105,29 @@ def test_tensor_array_and_element_for_rank2_tensorfield():
 def test_tensor_array_and_element_for_scalar_field():
     chart = coordinate_chart("Euclidean", "Cartesian", 2)
     from tensoratlas import ScalarField
-    scalar = ScalarField(chart, sp.Symbol('f'))
+
+    scalar = ScalarField(chart, sp.Symbol("f"))
     arr = tensor_array(scalar)
     assert arr.shape == ()
-    assert tensor_element(scalar, ()) == sp.Symbol('f')
+    assert tensor_element(scalar, ()) == sp.Symbol("f")
 
 
 def test_tensor_graph_for_indexed_tensor_product_records_contraction_edge():
     chart = coordinate_chart("Euclidean", "Cartesian", 3)
     A = diagonal_tensor(chart, [1, 2, 3], variance_spec="ul")
     B = diagonal_tensor(chart, [4, 5, 6], variance_spec="ul")
-    i, j_down, j_up, k = indices('i^ j_ j^ k_')
+    i, j_down, j_up, k = indices("i^ j_ j^ k_")
     expr = tensor_product(indexed(A, i, j_down), indexed(B, j_up, k))
     graph = tensor_graph(expr)
-    assert len(graph['nodes']) == 2
-    assert len(graph['edges']) == 1
-    assert graph['edges'][0]['source'] == 0
-    assert graph['edges'][0]['target'] == 1
+    assert len(graph["nodes"]) == 2
+    assert len(graph["edges"]) == 1
+    assert graph["edges"][0]["source"] == 0
+    assert graph["edges"][0]["target"] == 1
 
 
 def test_tensor_graph_for_tensorobject_exposes_slot_nodes():
     chart = coordinate_chart("Euclidean", "Cartesian", 3)
-    tensor = TensorObject.from_tensor_field(diagonal_tensor(chart, [1, 2, 3], variance_spec='ul'))
+    tensor = TensorObject.from_tensor_field(diagonal_tensor(chart, [1, 2, 3], variance_spec="ul"))
     graph = tensor_graph(tensor)
-    assert len(graph['nodes']) == 2
-    assert {node['variance'] for node in graph['nodes']} == {'u', 'l'}
+    assert len(graph["nodes"]) == 2
+    assert {node["variance"] for node in graph["nodes"]} == {"u", "l"}

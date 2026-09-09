@@ -1,6 +1,6 @@
 """Bounded symbolic simplification policies.
 
-This module deliberately contains no import-time modification of SymPy.  Code that
+This module contains no import-time modification of SymPy.  Code that
 needs stronger or domain-aware simplification must call these helpers
 explicitly, keeping ``import tensoratlas`` side-effect light.
 """
@@ -12,7 +12,7 @@ from typing import Any, Mapping, Sequence
 
 import sympy as sp
 
-from .simplification_core import light_simplify, canonical_simplify, sympify_expr
+from .simplification_core import canonical_simplify, light_simplify, sympify_expr
 
 
 @dataclass(frozen=True)
@@ -87,7 +87,7 @@ def bounded_algebraic_simplify_expr(expr: Any) -> sp.Expr:
 def coordinate_simplify_expr(expr: Any, policy: CoordinateDomainPolicy | None = None) -> sp.Expr:
     """Cleanup suitable for coordinate formulas.
 
-    The pass is intentionally bounded: cancellation/together/factor_terms plus
+    The pass is bounded: cancellation/together/factor_terms plus
     sign cleanup for explicit ``Abs`` nodes.  This avoids the nontermination
     risk of repeatedly applying broad simplification to metric expressions.
     """
@@ -99,5 +99,5 @@ def coordinate_simplify_expr(expr: Any, policy: CoordinateDomainPolicy | None = 
 
 
 def explicit_strong_simplify(expr: Any) -> sp.Expr:
-    """Opt-in wrapper for callers that deliberately want SymPy's simplify."""
+    """Opt-in wrapper for callers that want SymPy's simplify."""
     return canonical_simplify(expr, final=True)

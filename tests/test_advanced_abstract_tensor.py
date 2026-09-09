@@ -1,25 +1,25 @@
 import sympy as sp
+from sympy.tensor.tensor import tensor_indices
 
 from tensoratlas.abstract_tensor import (
     abstract_index_type,
-    riemann_tensor_head,
-    ricci_tensor_head,
-    derivative_tensor_head,
-    tableau_reduce,
-    differential_bianchi_reduce,
     commute_covariant_derivatives,
-    schouten_from_ricci,
-    ricci_from_schouten,
-    weyl_from_riemann_schouten,
     decompose_curvature_workflow,
+    derivative_tensor_head,
+    differential_bianchi_reduce,
     differential_curvature_invariant_signature,
     reduce_differential_curvature_invariants_with_report,
+    ricci_from_schouten,
+    ricci_tensor_head,
+    riemann_tensor_head,
+    schouten_from_ricci,
+    tableau_reduce,
+    weyl_from_riemann_schouten,
 )
-from sympy.tensor.tensor import tensor_indices
 
 
 def _idx(itype, names):
-    parts = [n for n in names.replace(',', ' ').split() if n]
+    parts = [n for n in names.replace(",", " ").split() if n]
     out = []
     for n in parts:
         made = tensor_indices(n, itype)

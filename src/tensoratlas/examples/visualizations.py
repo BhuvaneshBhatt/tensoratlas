@@ -1,6 +1,6 @@
 """Visualization examples for tensor theory and tensor calculus.
 
-The functions in this module are intentionally lightweight.  They return
+The functions in this module are lightweight.  They return
 Matplotlib ``Figure`` objects and import plotting dependencies lazily so that
 ``import tensoratlas`` remains fast and does not load Matplotlib.
 """
@@ -14,8 +14,8 @@ from typing import Any
 def _plt_np():
     """Import plotting dependencies lazily."""
 
-    import numpy as np
     import matplotlib.pyplot as plt
+    import numpy as np
 
     return plt, np
 
@@ -116,11 +116,11 @@ def plot_dual_basis():
     for i, row in enumerate(dual_rows):
         Z = row[0] * X + row[1] * Y
         ax.contour(X, Y, Z, levels=[-1, 0, 1], linewidths=0.8, linestyles="--")
-        ax.text(-1.9, 1.6 - 0.25 * i, f"ε^{i+1}(e_j)=δ^{i+1}_j")
+        ax.text(-1.9, 1.6 - 0.25 * i, f"ε^{i + 1}(e_j)=δ^{i + 1}_j")
     for i in range(2):
         vec = basis[:, i]
         ax.arrow(0, 0, vec[0], vec[1], head_width=0.06, length_includes_head=True)
-        ax.text(*(vec * 1.1), f"e{i+1}")
+        ax.text(*(vec * 1.1), f"e{i + 1}")
     ax.set_xlim(-2, 2)
     ax.set_ylim(-2, 2)
     _finish_2d(ax, "Dual basis level sets")
@@ -304,7 +304,9 @@ def plot_sphere_geodesic():
     u = np.linspace(0, 2 * np.pi, 100)
     ax.plot(np.cos(u), np.sin(u), 0 * u, label="great circle")
     phi = np.pi / 4
-    ax.plot(np.cos(u) * np.sin(phi), np.sin(u) * np.sin(phi), np.cos(phi) + 0 * u, linestyle="--", label="latitude circle")
+    ax.plot(
+        np.cos(u) * np.sin(phi), np.sin(u) * np.sin(phi), np.cos(phi) + 0 * u, linestyle="--", label="latitude circle"
+    )
     ax.legend(loc="upper left")
     ax.set_title("Geodesic intuition on the sphere")
     ax.set_box_aspect((1, 1, 1))
@@ -318,7 +320,12 @@ def plot_stress_element():
     fig, ax = plt.subplots(figsize=(5.0, 5.0))
     square = plt.Rectangle((-1, -1), 2, 2, fill=False, linewidth=2)
     ax.add_patch(square)
-    arrows = [((1, 0), (0.7, 0), r"$\sigma_{xx}$"), ((0, 1), (0, 0.7), r"$\sigma_{yy}$"), ((1, 0.6), (0, 0.45), r"$\sigma_{xy}$"), ((0.6, 1), (0.45, 0), r"$\sigma_{yx}$")]
+    arrows = [
+        ((1, 0), (0.7, 0), r"$\sigma_{xx}$"),
+        ((0, 1), (0, 0.7), r"$\sigma_{yy}$"),
+        ((1, 0.6), (0, 0.45), r"$\sigma_{xy}$"),
+        ((0.6, 1), (0.45, 0), r"$\sigma_{yx}$"),
+    ]
     for start, delta, label in arrows:
         ax.arrow(start[0], start[1], delta[0], delta[1], head_width=0.06, length_includes_head=True)
         ax.text(start[0] + delta[0], start[1] + delta[1], label)

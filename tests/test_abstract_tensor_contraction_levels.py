@@ -7,11 +7,11 @@ from tensoratlas import (
     IndexType,
     Metric,
     TensorHead,
+    abstract_to_indexed,
     coordinate_chart,
     cotangent_basis,
     indexed,
     indexed_to_abstract,
-    abstract_to_indexed,
     indices,
 )
 from tensoratlas.abstract_tensor import (
@@ -67,14 +67,14 @@ def test_validate_contractions_rejects_mixed_index_types_for_same_name():
 
 
 def test_abstract_bridge_handles_scalar_scaled_leaf_roundtrip():
-    cart = coordinate_chart('Euclidean', 'Cartesian', 2)
+    cart = coordinate_chart("Euclidean", "Cartesian", 2)
     arr = sp.MutableDenseNDimArray.zeros(2, 2)
     arr[0, 0] = 1
     arr[1, 1] = 2
-    T = TensorObject(cart, arr, 'll', (cotangent_basis(cart), cotangent_basis(cart)), name='T')
-    i, j = indices('i_ j_')
+    T = TensorObject(cart, arr, "ll", (cotangent_basis(cart), cotangent_basis(cart)), name="T")
+    i, j = indices("i_ j_")
     leaf = indexed(T, i, j)
     abstract = indexed_to_abstract(leaf)
     scaled = 3 * abstract
-    roundtrip = abstract_to_indexed(scaled, tensor_registry={'T': T})
-    assert 'T' in str(roundtrip)
+    roundtrip = abstract_to_indexed(scaled, tensor_registry={"T": T})
+    assert "T" in str(roundtrip)

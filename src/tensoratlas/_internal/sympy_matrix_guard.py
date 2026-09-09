@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import sympy as sp
 
+from tensoratlas._fallback_errors import SYMBOLIC_FALLBACK_ERRORS
+
 
 def install_matrix_simplify_guard() -> bool:
     """Install a bounded matrix simplification guard for compatibility tests.
 
-    This modifies ``sympy.simplify`` and is therefore intentionally internal and
+    This modifies ``sympy.simplify`` and is therefore internal and
     opt-in.  Normal TensorAtlas imports never patch SymPy.
     """
     try:
         from ..normal_forms import TNFMatrix
-    except Exception:
+    except SYMBOLIC_FALLBACK_ERRORS:
         TNFMatrix = ()
     if getattr(sp.simplify, "_tensoratlas_matrix_guard", False):
         return False
@@ -27,7 +29,7 @@ def install_matrix_simplify_guard() -> bool:
                 getattr(node, "is_Function", False) and node.func.__name__ not in {"sin", "cos", "tan", "cot"}
                 for node in entry.atoms(sp.Function)
             )
-        except Exception:
+        except SYMBOLIC_FALLBACK_ERRORS:
             has_derivative = False
             has_undefined = False
         if has_derivative or has_undefined:

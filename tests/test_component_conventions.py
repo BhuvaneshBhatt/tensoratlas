@@ -8,7 +8,9 @@ from tensoratlas import TensorField, VectorField, coordinate_chart, coordinate_m
 def test_orthonormal_component_roundtrip_in_polar_chart():
     polar = coordinate_chart("Euclidean", "Polar", 2)
     r, theta = polar.symbols()
-    vector = VectorField.from_components(polar, sp.Matrix([[r], [2]]), variance="contravariant", convention="orthonormal")
+    vector = VectorField.from_components(
+        polar, sp.Matrix([[r], [2]]), variance="contravariant", convention="orthonormal"
+    )
     orth = vector.components_in("orthonormal")
     assert sp.simplify(orth[0, 0] - r) == 0
     assert sp.simplify(orth[1, 0] - 2) == 0

@@ -2,18 +2,18 @@ import sympy as sp
 from sympy.tensor.tensor import tensor_indices
 
 from tensoratlas.abstract_tensor import (
-    canonical_tensor_normal_form,
-    fully_symmetric_head,
-    index_type,
     build_operator_tree,
+    canonical_tensor_normal_form,
     collect_covariant_derivatives,
     compose_operator_trees,
     decompose_irreducible,
+    fully_symmetric_head,
+    index_type,
 )
 from tensoratlas.rewrite_families import (
     apply_rewrite_families,
-    rewrite_policy,
     execute_rewrite_policy,
+    rewrite_policy,
 )
 
 
@@ -41,7 +41,7 @@ def test_explicit_family_request_wins_within_exclusive_mode_group():
         with_diagnostics=True,
     )
     assert diagnostics.applied_families == ("metric_delta",)
-    assert ("all", "metric_delta") in diagnostics.mutually_exclusive_resolutions
+    assert ("all", "metric_delta") in diagnostics.exclusive_resolutions
 
 
 def test_rewrite_trace_iterations_match_diagnostics():
